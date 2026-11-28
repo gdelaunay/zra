@@ -133,16 +133,17 @@ The wrapped agent is designated, in order of priority:
 | `ZRA_AGENT_ID` | id of the agent to wrap, as Zed names it |
 | `ZRA_SHIMMED` | set by the launcher in the shim's env: guard against double wrapping; `NODE_OPTIONS` is removed from that same env |
 | `ZRA_AGENT_COMMAND`, `ZRA_AGENT_ARGS` | explicit command, takes priority over the registry |
+| `ZRA_CONFIG` | path to `zra.config.json` (default: the config folder's, `configRoot`) |
 | `ZRA_DAEMON_URL` | default `ws://127.0.0.1:<port>/shim` |
 | `ZRA_DAEMON_PORT` | daemon port if the URL is not given (default 7777) |
 | `ZRA_TURN_TIMEOUT_MS` | agent silence beyond which an in-flight turn is closed by force (`turnTimeoutMs` in `zra.config.json`, default 600000) |
-| `ZRA_RECORD=1` | dumps every frame into `%LOCALAPPDATA%\zra\records\*.jsonl` (JSONL older than 14 days purged at startup) |
+| `ZRA_RECORD=1` | dumps every frame into `.zra/records/*.jsonl` in the installation folder (or `ZRA_RECORD_DIR`); JSONL older than 14 days purged at startup |
 | `ZRA_RECORD_DIR` | where to write these recordings |
 | `ZRA_LOG_LEVEL` | `debug` `info` `warn` `error` |
 | `ZRA_LOG_FILE` | also writes the log to this file (`setup`: `.zra/logs/shim.log`) |
 | `ZRA_LANG` | language of the messages, `fr` or `en` (default: the system language) |
 
-`npm run setup -- install --record` enables `ZRA_RECORD` to `.zra/records/`.
+`npm run setup -- install --record` enables `ZRA_RECORD` to the config folder's `.zra/records/`.
 A debugging tool, disabled by default: it is the only way to see what Zed
 and the agent really tell each other, and a recorded session becomes a
 regression fixture — but full conversations are written in plain text.

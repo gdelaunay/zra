@@ -134,16 +134,17 @@ L'agent enveloppé se désigne, par ordre de priorité :
 | `ZRA_AGENT_ID` | id de l'agent à envelopper, tel que Zed le nomme |
 | `ZRA_SHIMMED` | posé par le launcher dans l'env du shim : garde contre un double enveloppement ; `NODE_OPTIONS` est retiré du même env |
 | `ZRA_AGENT_COMMAND`, `ZRA_AGENT_ARGS` | commande explicite, prioritaire sur le registry |
+| `ZRA_CONFIG` | chemin de `zra.config.json` (défaut : celui du dossier config, `configRoot`) |
 | `ZRA_DAEMON_URL` | défaut `ws://127.0.0.1:<port>/shim` |
 | `ZRA_DAEMON_PORT` | port du daemon si l'URL n'est pas donnée (défaut 7777) |
 | `ZRA_TURN_TIMEOUT_MS` | silence de l'agent au-delà duquel un tour en vol est clos d'office (`turnTimeoutMs` de `zra.config.json`, défaut 600000) |
-| `ZRA_RECORD=1` | vide toutes les trames dans `%LOCALAPPDATA%\zra\records\*.jsonl` (purge des JSONL de plus de 14 jours au démarrage) |
+| `ZRA_RECORD=1` | vide toutes les trames dans `.zra/records/*.jsonl` du dossier d'installation (ou `ZRA_RECORD_DIR`) ; purge des JSONL de plus de 14 jours au démarrage |
 | `ZRA_RECORD_DIR` | où écrire ces enregistrements |
 | `ZRA_LOG_LEVEL` | `debug` `info` `warn` `error` |
 | `ZRA_LOG_FILE` | double le journal dans ce fichier (`setup` : `.zra/logs/shim.log`) |
 | `ZRA_LANG` | langue des messages, `fr` ou `en` (défaut : celle du système) |
 
-`npm run setup -- install --record` active `ZRA_RECORD` vers `.zra/records/`.
+`npm run setup -- install --record` active `ZRA_RECORD` vers `.zra/records/` du dossier config.
 Outil de débogage, désactivé par défaut : c'est le seul moyen de voir ce que Zed
 et l'agent se disent vraiment, et une session enregistrée devient une fixture de
 non-régression — mais les conversations complètes sont écrites en clair.
