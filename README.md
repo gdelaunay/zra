@@ -74,4 +74,4 @@ Mise en service complète (pare-feu Windows, Wayland, VPN, relais HTTPS, certifi
 
 ---
 
-<sub>Développé avec Opus 5.5 dans Claude Code, et Qwen3.8-Max / Qwen3.8-Flash dans Pi, avec une relecture minimale.</sub>
+<sub>Développé avec Qwen4-Max / Qwen3.8-Max / Qwen3.8-Flash dans [Pi](https://github.com/badlogic/pi-mono), et Opus 5.5 dans Claude Code.</sub>

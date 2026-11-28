@@ -74,4 +74,4 @@ Full setup guide (Windows firewall, Wayland, VPN, HTTPS relay, certificates, uni
 
 ---
 
-<sub>Developed with Opus 5.5 in Claude Code, and Qwen3.8-Max / Qwen3.8-Flash in Pi, with minimal review.</sub>
+<sub>Developed with Qwen4-Max / Qwen3.8-Max / Qwen3.8-Flash in [Pi](https://github.com/badlogic/pi-mono), and Opus 5.5 in Claude Code.</sub>
