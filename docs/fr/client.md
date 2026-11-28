@@ -34,11 +34,11 @@ Deux modes mock, volontairement redondants :
 
 | Mode | Comment | Ce qu'il exerce |
 |---|---|---|
-| **Daemon bouchon** | `npm run mock`, puis `http://127.0.0.1:7777/` | tout le chemin réel : WebSocket, reconnexion, protocole §7 |
+| **Daemon bouchon** | `npm run mock`, puis `http://127.0.0.1:7777/` | tout le chemin réel : WebSocket, reconnexion, `docs/fr/protocol.md` |
 | **Mock intégral** | `http://127.0.0.1:7777/?mock=1` | la PWA seule, sans WebSocket — utile pour travailler le rendu |
 
 Les deux ports sont **deux postes simulés**, pas deux versions : un daemon tourne
-par machine (§3.2), le bouchon en lance deux pour exercer le multi-postes.
+par machine, le bouchon en lance deux pour exercer le multi-postes.
 
 Dans les deux cas, une **barre mock** apparaît en bas de l'écran : elle déclenche
 à la main les cas à vérifier — tour complet (réflexion,
@@ -79,45 +79,31 @@ un input éditable. Renommage et suppression passent par ACP, gatés par les
 capacités de l'agent (`docs/fr/acp.md`).
 
 Réglages et modales : les réglages globaux (`views/settings.js`) et ceux d'un
-poste vivent dans une fenêtre style Zed (`settings-window.js`, référence
-`reference/zed-ui/settings-window.html`) — titlebar avec seulement fermer,
-nav arbre + recherche à gauche, tout le contenu scrollable à droite (la nav
-scrolle jusqu'à la section et suit le défilement) ; sous 626 px la nav passe
-en puces horizontales. Backdrop fermant. Les confirmations (suppression de
-thread, retrait de poste, rechargement langue/mock) sont des modales centrées
-style Zed avec sévérité — bouton rouge pour les suppressions — empilées sur la
-fenêtre ; nouveau projet et appairage sont des modales de formulaire (même
-surface, champs des settings).
-
-Réglages d'un poste : au survol sur desktop, à l'appui long sur mobile, une
-icône réglages ouvre la fenêtre de settings du poste (`views/machine-settings.js`)
-— garde éveillé (dropdown de modes, statut café + décompte). Quand l'inhibition
-est active, la ligne porte un café (vert pour la bascule explicite, orange
-pendant un tour d'agent) et, à sa gauche, le TTL restant (style meta, séparé
-par un « · ») mis à jour chaque seconde ; au survol/appui long, le café laisse
-place au bouton réglages dans la même boîte, le TTL reste affiché sans bouger.
+poste (`views/machine-settings.js`, ouverts au survol ou à l'appui long sur la
+ligne du poste) vivent dans une fenêtre style Zed (`settings-window.js`,
+référence `reference/zed-ui/settings-window.html`) — navigation arbre +
+recherche à gauche (puces horizontales sous 626 px), contenu scrollable à
+droite. Les réglages d'un poste portent le **garde éveillé** (mode + statut café
+et décompte, reportés sur la ligne du poste quand l'inhibition est active). Les
+confirmations (suppression, retrait de poste, rechargement) et les formulaires
+(nouveau projet, appairage) sont des modales centrées style Zed (`ui.js`).
 
 Le composer est un contenteditable à façade textarea (`editor.js`) : le
 brouillon reste du texte, Entrée envoie, Maj+Entrée et Ctrl+Entrée sautent une
-ligne, le collage est en texte brut, le champ grandit jusqu'à 40 % de l'écran.
+ligne, le collage est en texte brut, le champ grandit jusqu'à 40 % de l'écran :
 
-Le composer propose les commandes de l'agent : taper `/` ouvre la complétion
-ancrée au caret (filtre fuzzy, description de l'item sélectionné en aparté) ;
-le hint d'argument s'affiche en span fantôme après `/name ` ; confirmer envoie,
-sauf si la commande attend un argument non saisi. Une commande inconnue en
-début de message est refusée avec un callout, comme Zed (`docs/fr/acp.md`).
-
-Taper `@` ouvre le menu des mentions : fichiers et dossiers du projet, listés
-par le daemon (requête `files`, cache 30 s), filtre fuzzy borné à 100.
-Confirmer insère une **puce** atomique (backspace = la puce entière) ; le
-brouillon reste du texte, sérialisé `[@nom](file:///…)` — le daemon convertit
-les liens en blocs ACP à l'envoi (`docs/fr/acp.md`, garde de chemin §9).
-Les messages utilisateur affichent les mentions en puces, blocs ACP comme
-liens markdown du rejeu claude-acp.
+- **Commandes `/`** : ouvre la complétion ancrée au caret (filtre fuzzy,
+  description en aparté, hint d'argument fantôme après `/name `) ; confirmer
+  envoie sauf argument attendu manquant. Une commande inconnue en début de
+  message est refusée avec un callout, comme Zed (`docs/fr/acp.md`).
+- **Mentions `@`** : ouvre le menu des fichiers et dossiers du projet (requête
+  `files`, cache 30 s, filtre fuzzy borné à 100). Confirmer insère une **puce**
+  atomique sérialisée `[@nom](file:///…)`, convertie en blocs ACP par le daemon
+  à l'envoi (`docs/fr/acp.md`, garde de chemin `protocol.md` §9).
 
 ## Contrat avec le daemon
 
-→ **`docs/fr/protocol.md`** à la racine : contrat complet, message par message, avec les
+→ **`docs/fr/protocol.md`** : contrat complet, message par message, avec les
 séquences et les invariants. Résumé :
 
 - elle envoie `hello` `list_threads` `subscribe` `unsubscribe` `load_history`
@@ -128,7 +114,7 @@ séquences et les invariants. Résumé :
 
 `acp_event.update` est passé **verbatim** à `js/acp.js`, qui le réduit en
 timeline. Un `sessionUpdate` inconnu n'est jamais une erreur : il s'affiche en
-bloc brut repliable. C'est la règle du §1 appliquée au front.
+bloc brut repliable.
 
 Deux extensions ZRA, explicitement préfixées pour ne jamais être confondues avec
 de l'ACP :

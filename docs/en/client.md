@@ -34,11 +34,11 @@ Two mock modes, deliberately redundant:
 
 | Mode | How | What it exercises |
 |---|---|---|
-| **Stub daemon** | `npm run mock`, then `http://127.0.0.1:7777/` | the whole real path: WebSocket, reconnection, protocol §7 |
+| **Stub daemon** | `npm run mock`, then `http://127.0.0.1:7777/` | the whole real path: WebSocket, reconnection, `docs/en/protocol.md` |
 | **Full mock** | `http://127.0.0.1:7777/?mock=1` | the PWA alone, without WebSocket — handy for working on rendering |
 
 The two ports are **two simulated machines**, not two versions: one daemon runs
-per machine (§3.2), the stub starts two to exercise multi-machine.
+per machine, the stub starts two to exercise multi-machine.
 
 In both cases, a **mock bar** shows up at the bottom of the screen: it triggers
 by hand the cases to check — full turn (thinking,
@@ -78,45 +78,31 @@ rename (single-line editor in place of the title), stop generation, delete
 delete go through ACP, gated by the agent's capabilities (`docs/en/acp.md`).
 
 Settings and modals: global settings (`views/settings.js`) and machine settings
+(`views/machine-settings.js`, opened on hover or long press on the machine row)
 live in a Zed-style window (`settings-window.js`, reference
-`reference/zed-ui/settings-window.html`) — titlebar with close only, tree nav +
-search on the left, all content scrollable on the right (the nav scrolls to the
-section and follows scrolling); below 626 px the nav becomes horizontal chips.
-Closing backdrop. Confirmations (thread deletion, machine removal, language/mock
-reload) are Zed-style centered modals with severity — red button for deletions —
-stacked over the window; new project and pairing are form modals (same surface,
-settings fields).
-
-Machine settings: on hover on desktop, on long press on mobile, a settings
-icon opens the machine's settings window (`views/machine-settings.js`) — keep
-awake (mode dropdown, coffee status + countdown). When the inhibition is active,
-the row shows a coffee icon (green for the explicit toggle, orange during an
-agent turn) with the remaining TTL on its left (meta style, separated by a “·”),
-updated every second; on hover/long press the coffee gives way to the settings
-button in the same box, the TTL stays put.
+`reference/zed-ui/settings-window.html`) — tree nav + search on the left
+(horizontal chips below 626 px), scrollable content on the right. Machine
+settings control **keep awake** (mode + coffee status and countdown, shown on
+the machine row when inhibition is active). Confirmations (deletion, machine
+removal, reload) and forms (new project, pairing) are Zed-style centered modals
+(`ui.js`).
 
 The composer is a contenteditable with a textarea-like facade (`editor.js`):
 the draft stays plain text, Enter sends, Shift+Enter and Ctrl+Enter insert a
-newline, paste is plain text, and the field grows up to 40% of the screen.
+newline, paste is plain text, and the field grows up to 40% of the screen:
 
-The composer offers the agent's commands: typing `/` opens the completion
-anchored to the caret (fuzzy filter, selected item's description in an aside);
-the argument hint shows as a ghost span after `/name `; confirming sends,
-unless the command expects an argument that has not been typed. An unknown
-command at the start of the message is refused with a callout, like Zed
-(`docs/en/acp.md`).
-
-Typing `@` opens the mention menu: project files and folders, listed by the
-daemon (`files` request, 30 s cache), fuzzy filter capped at 100. Confirming
-inserts an atomic **chip** (backspace = the whole chip); the draft stays plain
-text, serialized `[@name](file:///…)` — the daemon converts the links to ACP
-blocks on send (`docs/en/acp.md`, path guard §9). User messages display
-mentions as chips, both ACP blocks and markdown links from the claude-acp
-replay.
+- **`/` commands**: opens the completion anchored to the caret (fuzzy filter,
+  description aside, ghost argument hint after `/name `); confirming sends
+  unless an expected argument is missing. An unknown command at the start of the
+  message is refused with a callout, like Zed (`docs/en/acp.md`).
+- **`@` mentions**: opens the menu of project files and folders (`files`
+  request, 30 s cache, fuzzy filter capped at 100). Confirming inserts an atomic
+  **chip** serialized `[@name](file:///…)`, converted to ACP blocks by the
+  daemon on send (`docs/en/acp.md`, path guard `protocol.md` §9).
 
 ## Contract with the daemon
 
-→ **`docs/en/protocol.md`** at the root: full contract, message by message, with the
+→ **`docs/en/protocol.md`**: full contract, message by message, with the
 sequences and invariants. Summary:
 
 - it sends `hello` `list_threads` `subscribe` `unsubscribe` `load_history`
@@ -127,7 +113,7 @@ sequences and invariants. Summary:
 
 `acp_event.update` is passed **verbatim** to `js/acp.js`, which reduces it to a
 timeline. An unknown `sessionUpdate` is never an error: it is shown as a
-collapsible raw block. This is the rule of §1 applied to the front end.
+collapsible raw block.
 
 Two ZRA extensions, explicitly prefixed so as never to be confused with
 ACP:

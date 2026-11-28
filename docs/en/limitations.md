@@ -53,15 +53,9 @@ side — forcing SNI without a host would display nothing either.
 
 ## Tray: loopback console
 
-The tray's texts (native menu, onboarding, management console) are
-**bilingual fr/en**, like the rest of ZRA: catalog `zra-tray/i18n/en.json`
-(keys = French text), language via `ZRA_LANG` or the system locale — on the
-Rust side (`tr!`) as well as the pages (inline `tr` + `data-i18n` static text,
-catalog injected by the server).
-
-The management console and onboarding are served on **loopback only** (OS-
-chosen port, opened from the menu). On a headless homelab, reaching them
-from another machine goes through an SSH tunnel
+The management console and onboarding (`docs/en/tray.md`) are served on
+**loopback only** (OS-chosen port, opened from the menu). On a headless
+homelab, reaching them from another machine goes through an SSH tunnel
 (`ssh -L 8080:127.0.0.1:<port> …`) — the URL is logged at startup. Deliberate
 choice: sensitive actions (restart, uninstall) stay at the "being on the
 machine" trust level, like the daemon's `/pair`.
