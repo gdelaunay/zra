@@ -2,7 +2,7 @@
 
 ZRA (Zed Remote Agent) lets you follow and drive, from a phone, the ACP agent threads open in the Zed editor: thread list, live stream, sending messages, answering permissions and agent questions, opening a session.
 
-The details are elsewhere: `docs/en/protocol.md` (PWA ↔ daemon protocol), `docs/en/deploy.md` (setup), `docs/en/daemon.md`, `docs/en/shim.md`, `docs/en/client.md` (one component each), `docs/en/zed.md` (mapping to Zed).
+The details are elsewhere: `docs/en/README.md` (index), `docs/en/protocol.md` (PWA ↔ daemon protocol), `docs/en/deploy.md` (setup), `docs/en/tray.md`, `docs/en/daemon.md`, `docs/en/shim.md`, `docs/en/client.md` (one component each), `docs/en/zed.md` (mapping to Zed).
 
 ## Principle
 
@@ -35,10 +35,11 @@ flowchart LR
 | `zra-daemon/` | The machine's HTTP + WebSocket server. Holds the thread index, routes messages between shims and clients, handles pairing, drives the Zed window with the keyboard. | Long-running, one per machine |
 | `zra-client/` | PWA in plain JavaScript, no build. Served by the daemon, by the relay or by any static server. Can follow several machines. | The phone's browser |
 | `zra-relay/` | Optional HTTPS relay (`npm run relay`), for the homelab: serves the PWA and relays `wss://<host>/to/<ip>[:<port>]/ws` → `ws://<ip>:<port>/ws` (7777 by default), as a transparent pipe. Literal private IPs only; the request to the machine goes without `Origin` (a native client for the daemon: nothing to declare on the machines). Pairing crosses end-to-end. HTTP behind the homelab's proxy, or standalone HTTPS (`ZRA_RELAY_TLS_CERT`/`KEY`, reloaded live). | Long-running, one for the LAN, optional |
+| `zra-tray/` | Native Rust binary (`docs/en/tray.md`). Supervises `zra-daemon` (**machine** mode) or `zra-relay` (**relay** mode), displays the notification icon (or runs `--headless`), serves the onboarding wizard and the local management console, and handles self-install, updates and uninstall. | User session (or systemd service with linger) |
 
 `scripts/` holds installation (`setup`), the service (`service`), pairing (`pair`) and keyboard tuning (`zed`).
 
-i18n: the tray (`zra-tray/`, native menu + console/onboarding pages) shares the daemon's and PWA's mechanism — French reference in the code, English catalog `zra-tray/i18n/en.json` (keys = French text, values `{0}`, `{1}…`), language via `ZRA_LANG` or the system locale. Rust side: `tr!` macro; page side: inline `tr` + `data-i18n` static text, catalog and language injected by the server. `scripts/i18n-test.mjs` (the “tray” brick) checks completeness, as for the other bricks.
+i18n: all bricks share the same mechanism — French reference strings in the code, English catalogs (`i18n/en.json` for daemon/shim/relay/scripts, `zra-client/js/en.js` for the PWA, `zra-tray/i18n/en.json` for the tray), language via `ZRA_LANG` or the system/browser locale. `scripts/i18n-test.mjs` checks completeness across every brick.
 
 ## The exchanges
 
@@ -119,12 +120,16 @@ No npm dependency in production. In development: `jsdom` (tests).
 
 ## Installation and service
 
-1. `npm run setup install apply` (`scripts/setup.mjs`): adds one entry per agent in `agent_servers`, a tagged block of shortcuts in `keymap.json`, and under Wayland edits the Zed `.desktop` to force XWayland. Dry run by default; backups in `.zra/backups/`.
-2. `npm run daemon`: reads `zra.config.json` (optional, template in `zra.config.example.en.json`).
-3. `npm run service -- install --apply` (`scripts/service.mjs`): Windows scheduled task, `systemd --user` unit, or XDG autostart entry. Always at user level, without elevation.
-4. `npm run setup -- uninstall --apply` and `npm run service -- uninstall --apply` undo both.
+Two paths using the same scripts under the hood (`docs/en/deploy.md`, `docs/en/tray.md`):
 
-The entries written into Zed and into the service contain the absolute path of the repository and of Node.
+- **Distributed archive (`zra-tray`)**: on first launch, onboarding offers **machine** mode (optional copy to the user applications folder, Zed wiring, automatic startup, daemon launch) or **relay** mode (listen address, TLS, relay automatic startup). The management console then lets you switch modes, update or uninstall.
+- **From the git repository (CLI)**:
+  1. `npm run setup install apply` (`scripts/setup.mjs`): shims agents in `agent_servers`, adds shortcuts in `keymap.json` (and `-- xwayland --apply` under Linux/Wayland). Dry run by default; backups in `.zra/backups/`.
+  2. `npm run daemon` (machine mode) or `npm run relay` (relay mode).
+  3. `npm run service -- install --apply` (`scripts/service.mjs`): Windows scheduled task, `systemd --user` unit, or XDG autostart entry — always at user level, without elevation.
+  4. `npm run setup -- uninstall --apply` and `npm run service -- uninstall --apply` undo both.
+
+The entries written into Zed and into the service contain the absolute path of ZRA and of Node.
 
 Data locations — two, depending on the layout:
 - **Config**: settings (`zra.config.json`, `tray.json`) and precious data (`.zra/`: pairing `auth.json`, subscriptions `push.json`, certs `tls/`, keep-awake, `thread-ops.json`, `setup.json`). In the **installed** layout: the user config folder (`%APPDATA%\zra` / `$XDG_CONFIG_HOME/zra`, default `~/.config/zra`), outside the application folder — survives updates and uninstall. In **portable/repository**: at the root, next to the exe. Resolved by `configRoot` (`platform.js`, `config.rs`).

@@ -1,44 +1,50 @@
-# ZRA — setting up the phone
+# ZRA — setup guide
 
-The **phone → machine** path, in order. ZRA scripts
-never install anything: they show what would be done, and act with
-`--apply`; the steps marked **admin** require an administrator PowerShell.
+The **phone ↔ machine** path, in order.
 
-## The principle: two paths
+## Two modes: direct or with a relay
 
 ```
- direct (local network)                   with the relay (homelab)
+ direct (local network / VPN)             with the relay (homelab)
  phone ── Wi-Fi ──► machine               phone ── https ──► zra-relay ── ws ──► machine A
             http://192.168.1.20:7777                             └───────── ws ──► machine B
 ```
 
-- **Direct**: the daemon listens on the machine's **local network** (its
-  private IPv4 addresses), in addition to loopback, and serves the web client
-  itself — the page and the WebSocket have the same origin, no separate host.
-  On the same Wi-Fi, the phone connects to it with a single address. Remotely,
-  an "all traffic" tunnel (WireGuard, Tailscale… §3.1) brings the phone onto
-  that same network: the same address works in both cases.
-- **With the relay** (`zra-relay`, §4.1): a small server on the homelab serves
-  the PWA over HTTPS and relays to each machine by its IP. A single HTTPS
-  config, the relay's; adding a machine = typing its IP. The phone needs no
-  VPN: it reaches the relay, the relay reaches the machines.
+- **Direct (machine mode only)**: the machine's daemon listens on the **local
+  network** (its private IPv4 addresses), in addition to loopback, and serves
+  the PWA itself — page and WebSocket share the same origin. On the same Wi-Fi,
+  the phone connects with a single address. Remotely, an "all traffic" VPN
+  tunnel (WireGuard, Tailscale… §3.1) brings the phone onto that same network.
+- **With the relay (machine mode + relay mode, §4.1)**: a server on the homelab
+  runs `zra-relay`, serves the PWA over HTTPS, and relays to each machine by
+  its private IP. A single HTTPS configuration — the relay's — and no VPN
+  needed on the phone: adding a machine = typing its IP in the PWA.
 
-The local network is held as a trusted place, unless it is marked
-"Public": the daemon does not listen there (§1). **Each device still pairs
-once** with a code (§2) — including through the relay: pairing is end-to-end,
-between the PWA and the daemon.
+The local network is treated as a trusted place, unless marked "Public" by
+Windows: the daemon does not listen there (§1). **Every device still pairs
+once** with a 6-digit code (§2) — including through the relay (end-to-end
+pairing between the PWA and the machine).
 
 ---
 
-## 1. The daemon, reachable from the network
+## 1. Install and start the machine
 
-```bash
-npm run daemon          # loopback + local network (+ tunnel if there is one on the machine)
-npm run daemon:dev      # loopback only, for dev
-```
+Two equivalent paths (running the same steps under the hood):
 
-The log says where it listens; the pairing code is shown on the terminal
-(never in a log) and can be seen again with `npm run pair`:
+- **With the archive (`zra-tray`, recommended)**: launch `zra-tray`. On first
+  launch, the onboarding wizard opens in the browser: choose **Machine** mode,
+  confirm installation on the machine, Zed agent wiring, and automatic startup.
+  The icon appears in the notification area and shows the machine's URL and
+  pairing code (`docs/en/tray.md`).
+- **From the git repository (CLI)**: scripts show a dry run by default and only
+  write changes with `apply` / `--apply`.
+  ```bash
+  npm run setup install apply          # shims agents in Zed + keyboard shortcuts
+  npm run daemon                       # listens on loopback + local network (+ tunnel)
+  npm run daemon:dev                   # loopback only (development)
+  ```
+
+The daemon prints where it listens and the pairing code:
 
 ```
 listening http://192.168.1.20:7777
@@ -48,427 +54,272 @@ pairing: 0 paired device(s) — code: npm run pair
   pairing code: 482 913
 ```
 
-The code can only be used once. After 10 failed attempts, across all devices,
-pairing locks: `npm run pair` on the machine reopens it with a
-new code.
-
-It follows address changes (home Wi-Fi then office, renewed DHCP
-lease) without restarting. To expose it only to a specific network:
+It tracks address changes (home Wi-Fi then office, renewed DHCP lease) without
+restarting. To restrict listening to a specific subnet:
 `"lanCidrs": ["192.168.1.0/24"]` in `zra.config.json`.
 
-**admin** — Windows firewall: on first launch, Windows may ask to
-allow Node on private networks; otherwise, an explicit rule, limited
-to private networks and to the daemon port:
+**Windows firewall and network profile**:
+- On first launch, allow Node on **private networks** if prompted; otherwise,
+  in an **administrator** PowerShell:
+  ```powershell
+  New-NetFirewallRule -DisplayName "ZRA daemon" -Direction Inbound -Protocol TCP -LocalPort 7777 -Profile Private,Domain -Action Allow
+  ```
+- Wi-Fi must be set to the **Private** profile (Settings › Network › Wi-Fi ›
+  Properties). On a **Public** network, the daemon does not listen and warns at
+  startup (WireGuard/Tailscale tunnel interfaces, which Windows always marks
+  "Public", are still listened on).
 
-```powershell
-New-NetFirewallRule -DisplayName "ZRA daemon" -Direction Inbound -Protocol TCP -LocalPort 7777 -Profile Private,Domain -Action Allow
-```
-
-The Wi-Fi must use the **Private** profile (Settings › Network › Wi-Fi ›
-Properties): on a **Public** network, the daemon does not listen at all, and says so
-at startup. Tunnels (WireGuard, Tailscale), which Windows always marks
-"Public", are not affected. On Linux, no equivalent: restrict listening with
-`"lanCidrs": ["192.168.1.0/24"]` in `zra.config.json`. On a corporate machine, a policy may block any local
-rule: take it up with IT.
+**On Linux**:
+- No Public/Private network profile: use `lanCidrs` in `zra.config.json` on a
+  shared network.
+- Keyboard control: install `xdotool` (`sudo apt install xdotool`). Under
+  Wayland, force Zed under XWayland (§5.2).
 
 **Check** — from the phone, on the same Wi-Fi:
-`http://<machine's local IP>:7777` shows the PWA, with "pairing required".
+`http://<machine's local IP>:7777` loads the PWA with "pairing required".
 
 ---
 
-## 2. Pairing the phone
+## 2. Pair the phone
 
-Once per device. The PWA shows the machine with **"Enter the code"**; the
-code is in the daemon log, or:
+Once per device. The PWA shows **"Enter the code"**. The 6-digit code is
+available in the `zra-tray` menu or management console ("Copy pairing code"),
+in the daemon terminal, or via the CLI:
 
 ```bash
-npm run pair                 # the code, and the devices already paired
-npm run pair -- rotate       # another code
-npm run pair -- revoke <id>  # remove a device (lost phone): connection closed
+npm run pair                 # shows the code and paired devices
+npm run pair -- rotate       # generates a new code
+npm run pair -- revoke <id>  # revokes a device (connection closed immediately)
 ```
 
-The code can only be used once; the PWA receives a token it keeps, and
-later connections happen without entering anything. The machine itself (loopback)
-has nothing to pair. 5 attempts per minute from the same address, the code
-changes after 20 failures.
-
-Through the relay (§4.1), pairing is unchanged: the relay only sees frames
-passing, it does not terminate pairing and cannot read anything. Each machine
-pairs from the PWA served by the relay, just like direct.
+- **Single use**: the PWA receives a token it keeps for subsequent connections.
+- **Limits**: 5 attempts per minute per IP; locked after 10 failures across all
+  devices (`npm run pair` or the tray console reopens it with a new code).
+- **Loopback**: the machine itself (`localhost`) is exempt from pairing.
+- **Through the relay (§4.1)**: the relay forwards frames without terminating
+  pairing or reading traffic; each machine pairs end-to-end.
 
 ---
 
-## 3. The phone
+## 3. Connect the phone (one or multiple machines)
 
-1. Open `http://<machine's local IP>:7777`: the machine adds itself (the
-   page comes from it). Pair (§2).
-2. Remotely: turn on the tunnel (§3.1), same address.
-3. Another machine: Settings › Add a machine, its IP (port 7777 is
-   inferred over `http://`, 443 over `https://`), then pair it.
+- **Direct**:
+  1. Open `http://<machine's local IP>:7777`: the machine is added
+     automatically. Enter the code (§2).
+  2. Remotely: enable the VPN (§3.1), use the same address.
+  3. Add another machine: Settings › Add a machine › its IP (port 7777 inferred
+     over `http://`, 443 over `https://`), then pair it.
+- **With the relay (§4.1)**: open the relay's HTTPS URL, then Settings › Add a
+  machine › each machine's private IP (or `IP:port` if not 7777).
 
-With the relay (§4.1): open the relay's URL, then Settings › Add a machine ›
-each machine's IP. That's all.
+A laptop changing networks (home, office) changes its local IP: to keep a
+single address everywhere, put it on a VPN (§3.1) and target its tunnel IP.
 
-A laptop that changes network (home, office) changes IP: in the PWA,
-those are two addresses, hence two machines to add — one offline when you
-are on the other network. For a single address everywhere: §3.1, or the relay
-(machines are targeted by their tunnel IP, fixed).
+### 3.1 Machine outside the local network: VPN
 
-### 3.1 Machine outside the local network: put it on a VPN
+The machine joins a VPN (WireGuard, Tailscale, ZeroTier…) and is targeted by
+its **VPN IP**, which stays fixed on any network. The daemon automatically
+listens on any tunnel interface detected on the machine (`listening
+http://10.8.0.3:7777`).
 
-The machine joins a **VPN**, and you target it by its **VPN IP**: fixed,
-whatever network it is on (office, phone tethering). The daemon listens on the
-tunnel interface automatically (the log announces it: "listening
-http://10.8.0.3:7777").
+- **Direct**: the phone joins the same VPN ("all traffic" tunnel or route to
+  the VPN subnet).
+- **With the relay**: only the homelab (running the relay) and the machines
+  need to reach each other over LAN or VPN. The phone reaches the relay over
+  HTTPS without a VPN.
 
-**The network is the user's business**: ZRA does not configure it, it reads
-the machine's interfaces. Any tunnel mounted on the machine is listened on —
-WireGuard (wg-easy…), Tailscale, ZeroTier… your pick. Two uses:
-
-- **direct**: the phone is on the same VPN as the machine ("all traffic"
-  tunnel on the phone side, `AllowedIPs = 0.0.0.0/0, ::/0`), the same address
-  works everywhere;
-- **with the relay**: the homelab must be able to reach the machines (same
-  LAN, or same VPN). The phone itself needs no VPN.
-
-**WireGuard example (wg-easy)** — the real pitfalls:
-
-- the machine's `AllowedIPs`: the VPN subnet (`10.8.0.0/24`), plus that of the
-  HTTPS proxy if it is not in the VPN. Anything not in it is rejected, even
-  with a successful handshake;
-- `PersistentKeepalive = 25`: it is the relay (or the proxy) that opens the
-  connection to the machine, and without keepalive a machine behind a router
-  becomes unreachable again;
-- wg-easy in Docker `bridge` networking: `10.8.0.0/24` only exists inside its
-  container — the host must know how to route there (`ip route … via
-  <container IP>`, to be made persistent), or wg-easy switches to
-  `network_mode: host`. Test from the homelab:
-  `curl http://10.8.0.3:7777/` must answer with HTML.
-
-**Installing on the home screen** requires HTTPS (§4). Over HTTP, everything
-works (reading, sending, permissions, streaming) except installation and the
-offline app.
+**Common WireGuard (wg-easy) pitfalls**:
+- Machine `AllowedIPs`: must include the VPN subnet (`10.8.0.0/24`) plus the
+  relay/proxy subnet if outside the VPN, otherwise incoming packets are dropped
+  despite a valid handshake.
+- `PersistentKeepalive = 25` on the machine: required behind a router/NAT so
+  the relay can initiate connections to the machine.
+- Docker container in `bridge` mode: the homelab host must route to
+  `10.8.0.0/24` (`ip route … via <container IP>`), or run wg-easy with
+  `network_mode: host`. Test from the homelab: `curl http://10.8.0.3:7777/`
+  must return HTML.
 
 ---
 
-## 4. HTTPS (optional): the installed app
+## 4. HTTPS (optional): install the PWA and Web Push
 
-A page loaded over `https://` can only open `wss://`: it is a
-browser rule (mixed content blocked). Three paths, from simplest to most
-hands-on.
+Over plain HTTP, everything works (live stream, sending, permissions, history)
+except home-screen installation, offline mode, and Web Push notifications
+(which require a secure `https://` + `wss://` context). Three setups:
 
 ### 4.1 The `zra-relay` relay (recommended with a homelab)
 
-A small Node server (no build, no dependencies) that serves the PWA **and**
-relays the WebSockets: `wss://<host>/to/<ip>[:<port>]/ws` →
-`ws://<ip>:<port>/ws` (7777 by default). A
-single HTTPS config — its own. The machines keep their daemon on HTTP on the
-local network or the tunnel, **nothing more to configure**.
+A lightweight server that serves the PWA **and** relays WebSockets:
+`wss://<host>/to/<ip>[:<port>]/ws` → `ws://<ip>:<port>/ws` (port 7777 by
+default). A single HTTPS configuration — its own. Machines stay on plain HTTP
+over LAN or VPN with nothing extra to configure.
 
-```bash
-npm run relay               # listens http://0.0.0.0:7777 — PWA + relay
-```
+- **With `zra-tray`**: pick **Relay** mode at onboarding (or switch from the
+  tray menu / management console).
+- **Via CLI**:
+  ```bash
+  npm run relay               # listens on http://0.0.0.0:7777 — PWA + relay
+  ```
 
-- the relay targets **private IPs only** (RFC 1918, tunnel ranges like
-  WireGuard/Tailscale): public IP, hostname, loopback → refused. It is not an
-  open proxy;
-- it only sees frames: pairing stays end-to-end (§2);
-- adding a machine = Settings › Add a machine › its IP (optional port:
-  `IP:port`, otherwise 7777). The PWA served by the relay builds the route
-  itself (automatic detection);
-- network prerequisite: the relay must be able to reach the machines (LAN or
-  VPN, §3.1). Relay down: the machines carry on, only the PWA is unreachable.
+Characteristics:
+- **Literal private IPv4 addresses only** (RFC 1918 and CGNAT/WireGuard/Tailscale
+  ranges): public IPs, DNS hostnames, or loopback are refused (403). It is not
+  an open proxy.
+- **Transparent pipe**: pairing remains end-to-end (§2); requests to machines
+  are sent without an `Origin` header (no `allowedOrigins` needed on machines).
+- **Independent**: if the relay stops, machines keep running and remain
+  reachable directly.
 
-**HTTPS, two forms to choose from:**
+**Two ways to enable HTTPS on the relay:**
 
-1. **Behind the homelab's existing proxy** (Nginx Proxy Manager, Caddy…):
-   the relay speaks plain HTTP locally, the proxy carries the certificate.
-   With Caddy, it is three lines:
-
-   ```
-   zra.example.com {
-       reverse_proxy 127.0.0.1:7777
-   }
-   ```
-
-   With NPM: proxy host `zra.example.com` → `http://127.0.0.1:7777`,
-   **Websockets Support enabled**, SSL forced.
-
-2. **Standalone, no proxy**: the relay carries its own certificate
-   (Let's Encrypt DNS-01, §4.4):
-
+1. **Behind the homelab's reverse proxy** (Caddy, Nginx Proxy Manager…): the
+   relay speaks plain HTTP locally, the proxy holds the certificate.
+   - Caddy:
+     ```
+     zra.example.com {
+         reverse_proxy 127.0.0.1:7777
+     }
+     ```
+   - Nginx Proxy Manager: Proxy Host `zra.example.com` →
+     `http://127.0.0.1:7777`, **Websockets Support** enabled, SSL forced.
+2. **Standalone (direct TLS)**: the relay loads its own certificate (§4.4,
+   reloaded live on renewal) — via the `zra-tray` console or CLI:
    ```bash
    ZRA_RELAY_TLS_CERT=.zra/tls/zra.crt ZRA_RELAY_TLS_KEY=.zra/tls/zra.key npm run relay
    ```
+   `ZRA_RELAY_PORT` and `ZRA_RELAY_HOST` change the port and listen address
+   (7777 and `0.0.0.0` by default).
 
-   The certificate is reloaded live on renewal; its expiry is announced in
-   the log. `ZRA_RELAY_PORT` and `ZRA_RELAY_HOST` change the listening address
-   (7777, all interfaces by default).
+**Relay automatic startup (Linux)**:
+- **With `zra-tray`**: check "Launch ZRA at session open" in the management
+  console. The tray generates the `systemd --user` unit `zra-relay.service` and
+  enables `loginctl enable-linger` (no sudo) so it starts at boot even without
+  a graphical session (`docs/en/tray.md`).
+- **Without tray (`npm run relay`)**: system systemd unit running
+  `/usr/bin/node zra-relay/index.js` (`Restart=on-failure`).
 
-**Automatic startup** (Linux homelab):
+**Exposing the relay** — up to the user, from most closed to most open:
+- **LAN only** or **private VPN**: nothing exposed to the internet;
+- **Proxy with access list**: IP filtering at the reverse proxy;
+- **Public HTTPS**: the 6-digit pairing code (rate-limited and locked after 10
+  failures) protects each machine. For deliberate use only. Traffic between the
+  relay and machines over LAN/VPN remains plain `ws://`.
 
-- **With the tray** ("app" archive, relay mode): the management console
-  generates the `systemd --user` unit `zra-relay.service` — "Launch ZRA at
-  session open" checkbox. The unit launches the binary (automatically
-  headless without a graphical session); it supervises the relay with the
-  listening address and TLS from `.zra/tray.json`. Linger is checked and
-  enabled if needed (`loginctl enable-linger`, no sudo): without it, no boot
-  start on a machine with no open session. No more copy-pasted unit.
-  At boot the tray thus starts without an icon; a companion XDG autostart
-  entry (`zra-relay-login.desktop`) restarts it with the graphical
-  environment at session login — the icon appears then.
-  Switching poste ↔ relais from the console or the menu migrates the
-  autostart: the old mode's unit is removed (without killing the running
-  tray), the new mode's unit is installed if the checkbox was checked.
-- **Without the tray** (`npm run relay`), for example a system systemd unit:
+### 4.2 One reverse proxy per machine (alternative without relay)
 
-```ini
-[Unit]
-Description=ZRA relay
-After=network-online.target
+The homelab serves the static PWA (`zra.example.com` → `zra-client/` folder)
+and defines **one subdomain per machine** (`zra-dell.example.com` →
+`http://192.168.1.20:7777`, WebSockets + SSL enabled). On each machine, declare
+the client origin in `zra.config.json`:
 
-[Service]
-WorkingDirectory=/opt/zra
-ExecStart=/usr/bin/node zra-relay/index.js
-Environment=ZRA_RELAY_TLS_CERT=/opt/zra/.zra/tls/zra.crt
-Environment=ZRA_RELAY_TLS_KEY=/opt/zra/.zra/tls/zra.key
-Restart=on-failure
-
-[Install]
-WantedBy=multi-user.target
+```jsonc
+"allowedOrigins": ["https://zra.example.com"]
 ```
 
-**Exposure and security — the user's to manage.** ZRA's security is
-**pairing** (§2): without a token, no command goes through. How the relay (and
-the machines) are exposed is an architecture choice, not a ZRA feature. The
-menu, from most closed to most open:
+> **Do not run a public proxy on the machine itself** (`cloudflared`,
+> `tailscale serve`, local Caddy to `127.0.0.1`) without care: ZRA detects
+> `Forwarded` headers and requires pairing, but setting
+> `"auth": { "exemptLoopback": false }` in `zra.config.json` is recommended.
 
-- **LAN only**: relay not exposed, phone on the same network (or VPN);
-  firewall accordingly;
-- **private VPN**: relay and machines on a VPN (WireGuard, Tailscale…), the
-  phone joins it — nothing is public;
-- **proxy with an access list**: the relay behind the homelab's proxy,
-  filtered by IP (NPM access list, Caddy rules) — only known addresses get in;
-- **public HTTPS**: the relay open on the internet (a domain, a certificate).
-  Anyone can then attempt pairing against a private IP: the 6-digit code,
-  rate-limited and locked after failures, is the barrier — just like an
-  exposed daemon. For deliberate use only.
+### 4.3 Certificate directly on the daemon (alternative)
 
-In all cases: a paired device means access to the machine (README,
-"Security"), and traffic between the relay and the machines is plain `ws://`
-on the LAN/VPN — HTTPS only covers the phone ↔ relay leg.
-
-### 4.2 A reverse proxy per machine (alternative)
-
-Without the relay: the homelab carries HTTPS, each machine has its own proxy
-entry. Example with Nginx Proxy Manager and a wildcard certificate already in
-place:
-
-> **Not on the machine itself.** A proxy or tunnel set up on the machine
-> (`cloudflared`, `tailscale serve`, `ssh -R`, local Caddy…) relays to
-> `127.0.0.1` and extends loopback to the network. ZRA detects the
-> `forwarded` headers and requires pairing for these connections; to go further,
-> `"auth": { "exemptLoopback": false }` in `zra.config.json` — loopback
-> pairs too.
-
-- proxy host `zra.example.com` → the static client served on the homelab
-  (`python3 -m http.server 8080 --directory zra-client`, or any
-  static server), SSL forced;
-- **one proxy host per machine**, on a subdomain covered by the wildcard:
-  `zra-dell.example.com` → `http://192.168.1.20:7777`, **Websockets Support
-  enabled**, SSL forced;
-- in each machine's `zra.config.json`:
-  `"allowedOrigins": ["https://zra.example.com"]`, then restart the daemon
-  (`npm run service -- stop`, then `start`);
-- in the PWA: Settings › Add a machine › `zra-dell.example.com` (page over
-  `https://`: `https://` and 443 inferred), then pair (§2).
-
-No certificate on the machines. One sub-path per machine on a single domain
-(NPM Custom Location `/dell/`) did not work: NPM passes the path as
-is, and the daemon answers "not found". The subdomain avoids the problem.
-The proxy targets a fixed IP: the machine's IP on the VPN (§3.1), so that it stays
-reachable whatever its network.
-
-### 4.3 Certificate on the daemon (alternative)
-
-For a private IP, the workable path: a **domain name** with an
-**A** record pointing to the machine's local IP (`zra.example.com → 192.168.1.20`),
-and a **Let's Encrypt certificate through DNS-01 validation** (§4.4 — Let's
-Encrypt cannot reach a private IP, it checks a TXT record instead). The
-certificate lands in `.zra/tls/`; in `zra.config.json`:
+Create a DNS **A** record pointing to the machine's private IP
+(`zra.example.com → 192.168.1.20`), obtain a Let's Encrypt certificate via
+DNS-01 validation (§4.4) in `.zra/tls/`, and enable it in `zra.config.json`:
 
 ```jsonc
 "tls": { "cert": ".zra/tls/zra.crt", "key": ".zra/tls/zra.key" }
 ```
 
-Then `https://zra.example.com:7777` on the phone. The daemon reloads the
-certificate live on renewal (§4.4).
+The daemon reloads the certificate live on renewal. If your router blocks
+public domains resolving to private IPs (*DNS rebinding protection*), allow the
+domain in the router settings.
 
-Some routers filter public names that resolve to a private IP
-("DNS rebinding protection"): allow the domain in the router if the page cannot
-be found from home.
+### 4.4 Obtaining a Let's Encrypt certificate (DNS-01)
 
-### 4.4 Certificates: DNS-01 validation
+Since Let's Encrypt cannot reach a private IP over HTTP, validation uses a DNS
+TXT record at your domain's DNS provider (Cloudflare, OVH, Gandi, Infomaniak…).
 
-For the daemon (§4.3) as well as the standalone relay (§4.1). A domain name
-with a DNS host (Cloudflare, OVH, Gandi, Infomaniak…) is required.
-
-**Windows — `scripts/cert.ps1`** (Posh-ACME, without admin):
-
-```powershell
-Install-Module Posh-ACME -Scope CurrentUser     # once
-pwsh scripts/cert.ps1 -Domain zra.example.com -Contact me@example.com -Plugin Cloudflare -PluginArgs @{ CFToken = (Read-Host -AsSecureString) }
-```
-
-`-Plugin`: the one for your DNS host (`Get-PAPlugin`), or `Manual`
-(the TXT record to create by hand, to redo every 60 days). `-Staging` for a
-trial without quota. Renewal, to schedule once (without admin):
-
-```powershell
-schtasks /Create /TN "ZRA certificate" /SC DAILY /ST 12:00 /TR "pwsh -NoProfile -WindowStyle Hidden -File \"<repository>\scripts\cert.ps1\" -Renew"
-```
-
-`scripts/cert.ps1` has not been tried for real yet.
-
-**Linux — certbot or acme.sh** (same principle, DNS-01 validation):
-
-```bash
-# Example with certbot (adapt to the DNS provider)
-certbot certonly --manual --preferred-challenges dns -d zra.example.com
-# then copy the certs:
-cp /etc/letsencrypt/live/zra.example.com/fullchain.pem .zra/tls/zra.crt
-cp /etc/letsencrypt/live/zra.example.com/privkey.pem .zra/tls/zra.key
-```
-
-Renewal: `certbot renew` (cron or systemd timer). The daemon and the relay
-reload the certificate live; a third-party static server has nothing to
-reload.
+- **Windows (`scripts/cert.ps1`, Posh-ACME, no admin)**:
+  ```powershell
+  Install-Module Posh-ACME -Scope CurrentUser
+  pwsh scripts/cert.ps1 -Domain zra.example.com -Contact me@example.com -Plugin Cloudflare -PluginArgs @{ CFToken = (Read-Host -AsSecureString) }
+  ```
+  Schedule daily renewal:
+  ```powershell
+  schtasks /Create /TN "ZRA certificate" /SC DAILY /ST 12:00 /TR "pwsh -NoProfile -WindowStyle Hidden -File \"<repository>\scripts\cert.ps1\" -Renew"
+  ```
+- **Linux (`certbot` or `acme.sh`)**:
+  ```bash
+  certbot certonly --manual --preferred-challenges dns -d zra.example.com
+  cp /etc/letsencrypt/live/zra.example.com/fullchain.pem .zra/tls/zra.crt
+  cp /etc/letsencrypt/live/zra.example.com/privkey.pem .zra/tls/zra.key
+  ```
 
 ---
 
-## 5. Automatic startup
+## 5. Automatic startup and lifecycle
 
-A scheduled task **of the user**: started at session login, in
-the interactive session (keyboard control of Zed needs it), without a
-window, without elevation, without a stored password.
+The service runs **at user level**, inside the interactive graphical session
+(required to drive Zed with the keyboard), without privilege elevation.
 
-```bash
-npm run service -- install            # shows the task, creates nothing
-npm run service -- install --apply    # creates it
-npm run service -- start              # starts it right away
-npm run service                       # status: task, daemon, end of the log
-npm run service -- logs               # log: .zra/logs/daemon.log (pairing code: npm run pair)
-npm run service -- stop | uninstall --apply
-```
+- **With `zra-tray`**: check "Launch ZRA at session open" during onboarding or
+  in the management console. The task launches `zra-tray`, which supervises the
+  daemon (or relay) and shows the tray icon. Automatic updates, installation to
+  `%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra`, and full uninstall are
+  all managed from the console (`docs/en/tray.md`).
+- **Via CLI (`scripts/service.mjs`)**:
+  ```bash
+  npm run service -- install --apply    # installs autostart (without --apply: dry run)
+  npm run service -- start              # starts immediately
+  npm run service                       # status: service, daemon, log tail
+  npm run service -- logs               # prints .zra/logs/daemon.log
+  npm run service -- stop | uninstall --apply
+  ```
+  If the `zra-tray` binary is present (`.zra/bin/` or `zra-tray/target/`), the
+  service launches it; otherwise it uses the fallback launcher
+  (`daemon-task.ps1` on Windows).
 
-The daemon is restarted there if it stops on an error. A dev daemon already
-running holds the port: the task retries until it stops.
+> **PowerShell policy (Windows)**: the keyboard script and fallback launcher
+> invoke `powershell.exe -ExecutionPolicy Bypass`. This bypass only applies to
+> the spawned process and does not change the machine or user policy.
 
-**With the tray**: if the `zra-tray` binary is present (`.zra/bin/`, or
-`zra-tray/target/` release or debug), the task launches it directly — it
-supervises the daemon (restart on crash, logs, single instance) and shows the
-notification icon. Without the binary, fallback to the PowerShell launcher
-`scripts/daemon-task.ps1`. Develop the tray with `npm run tray` (Rust,
-design: `reference/conception-zra-tray.md`). Its menu opens a **management
-console** (local page in the browser): service state, workstation/relay
-switch, autostart, logs, versions, tray quit.
+### 5.1 Linux backends
 
-**Updates ("app" archive)**: single stable channel — the latest release from
-the forges (Forgejo, then GitHub as fallback). "Automatic updates" setting
-(enabled by default) + "Check" button in the console: the archive is
-downloaded in the background, then installed on the tray's next quit or
-restart ("Install and restart" for right now). `app/.zra` and
-`app/zra.config.json` are preserved; on Windows the running exe is renamed
-then replaced, the old one deleted after exit. In repo layout (contributor),
-updates come from git — the tray does not touch them.
-
-**Install on the machine (self-install)**: the "app" archive launched as-is
-runs **portable**. At onboarding, the "Install on this machine" option
-(checked by default) copies the binary and `app/` to a fixed location —
-`%LOCALAPPDATA%\Programs\zra` (Windows) or `~/.local/share/zra` (Linux) —
-then rewires the absolute paths (Zed, autostart), adds the Start Menu
-shortcut and the "Installed apps" key (HKCU, no elevation), and relaunches
-ZRA from the target. Unchecking = stay portable (choice remembered); the
-button remains available in the console. Installed: no going back, the exit
-is uninstall. A portable copy relaunched while an installed instance exists
-launches the installed one — no two parallel lives. During onboarding the
-process has no tray and no window: relaunching the executable reopens the
-page (single-instance lock) instead of exiting silently.
-
-**Uninstall**: from the console, "Uninstall…" leaves the machine as it was
-found — service stopped, autostart removed, Zed unwired (agent entries,
-keymap, env), the application folder deleted (code, disposable) and the
-Windows "Installed apps" key removed. Two choices: uninstall everything (the
-user config is removed too), or keep your settings (the config — settings,
-pairing, certificates — stays in the user config folder, outside the deleted
-folder). Node and Zed are not touched; no firewall rule was ever added,
-nothing to remove.
-On Windows the running exe is locked: folder deletion is deferred until after
-exit. In repo layout, the cloned folder is not deleted.
-
-**PowerShell policy** — the keyboard script and the fallback PowerShell
-launcher launch PowerShell with `-ExecutionPolicy Bypass`: a deliberate
-choice so that control works whatever the machine. The bypass only applies
-to the launched process; the machine (and user) policy is not changed.
-
----
-
-## 5.1 Linux: automatic startup
-
-Same commands as on Windows (`npm run service -- install --apply`, `start`,
-`status`, `logs`, `stop`, `uninstall --apply`); the backend is detected:
+`npm run service` automatically picks the backend based on the machine's init
+system and captures `PATH` and the graphical environment (`DISPLAY`…):
 
 | Machine | Backend | File |
 |---|---|---|
-| systemd is init (Debian, Ubuntu, Fedora, Arch) | `systemd --user` | `~/.config/systemd/user/zra-daemon.service` |
-| systemd is **not** init (MX Linux and derivatives) | XDG autostart | `~/.config/autostart/zra-daemon.desktop` + launcher `.zra/service/zra-daemon.sh` |
+| systemd is init (Debian, Ubuntu, Fedora, Arch) | `systemd --user` | `~/.config/systemd/user/zra-daemon.service` (restarted on crash; `loginctl enable-linger $USER` recommended) |
+| systemd is not init (MX Linux and derivatives) | XDG autostart | `~/.config/autostart/zra-daemon.desktop` + `.zra/service/zra-daemon.sh` (active during the session) |
 
-The session's PATH and graphical environment (`DISPLAY`…) are copied
-at install time: without them, neither CLIs outside `/usr/bin` nor `xdotool` work.
+### 5.2 Linux under Wayland: XWayland for keyboard control
 
-- **systemd**: without `loginctl enable-linger $USER` (no sudo), the service
-  dies at logout; `install` and `status` remind you. Restarted if it crashes.
-- **XDG autostart**: no supervision (a crashed daemon stays stopped until
-  the next session) and stops when the session closes. Log in
-  `.zra/logs/daemon.log`.
-
-The relay on the homelab: §4.1 (system systemd unit).
-
----
-
-## 5.2 Linux: keyboard control under Wayland
-
-Under X11, `xdotool` works with no setup. Under Wayland, Zed is forced under
-XWayland through `WAYLAND_DISPLAY=` in Zed's `.desktop`
-(`~/.local/share/applications/dev.zed.Zed.desktop`), which lets `xdotool`
-see its windows and target them.
-
-Setup can do it — a step separate from installation, dry run by
-default, backup in `.zra/backups/`:
+Under X11, `xdotool` works out of the box. Under Wayland, Zed must run under
+XWayland (`WAYLAND_DISPLAY=` in its `.desktop`, backed up in `.zra/backups/`)
+so `xdotool` can see its windows:
 
 ```bash
-npm run setup -- xwayland            # shows the diff, touches nothing
+npm run setup -- xwayland            # shows the diff
 npm run setup -- xwayland --apply    # applies (restart Zed afterwards)
 ```
 
-Zed under XWayland is slightly less smooth (no native vsync), but
-keyboard control works.
-
 ---
 
-## 6. If it does not work
+## 6. Troubleshooting
 
 | Symptom | Where to look |
 |---|---|
-| the `… (zra)` agents no longer start in Zed, or threads are no longer drivable | repository moved or Node changed (absolute paths): `npm run setup` reports it (stale entry or preload), `npm run setup install apply` and `npm run service -- install --apply` fix it. A stale preload is silent on Zed's side (fail-open: the agent runs without ZRA) |
-| the page does not load locally | same Wi-Fi? Private network profile? firewall rule (§1)? |
-| the page does not load remotely | tunnel on? in "all traffic"? does the homelab see the machine (same network)? |
-| the relay's PWA does not load | is the relay running (`npm run relay`)? does the proxy in front answer? valid certificate (§4.4)? |
-| "address refused by the relay" | public IP or hostname: the relay only targets private IPv4 (§4.1). Machine off-LAN: put it on the homelab's VPN (§3.1) |
-| "the relay answers but not the machine" | does the homelab reach the machine? `curl http://<ip>:7777/` from the homelab; daemon running? VPN keepalive (§3.1)? |
-| "pairing required" in a loop | token revoked or `.zra/auth.json` deleted: enter a code again |
-| "wrong code" | the code changed (single use): `npm run pair` |
-| "machine unreachable" | `npm run service`: does the daemon answer? `npm run service -- logs` |
-| Zed not found at setup | native install required; Flatpak/Snap not supported → `zedDb`/`zedSettings` in `zra.config.json` (`docs/en/limitations.md`) |
-| WebSocket refused (403) | log: "origin … not allowed" → `allowedOrigins` (§4.2). With the relay: nothing to declare, it presents itself without `Origin` |
-| no installation offered | page over `http://`: no certificate (§4) |
+| `… (zra)` agents fail in Zed or threads are not drivable | Folder moved or Node updated (stale absolute paths): re-run `npm run setup install apply` and `npm run service -- install --apply` (or repair from the tray console). A stale preload is fail-open (the agent starts without ZRA). |
+| Page does not load locally | Same Wi-Fi? Windows **Private** network profile? Firewall rule (§1)? |
+| Page does not load remotely | VPN active (§3.1)? With relay: can the homelab reach the machine (`curl http://<ip>:7777/`)? |
+| Relay PWA does not load | Is the relay running (tray console or `npm run relay`)? Reverse proxy and certificate valid (§4.1, §4.4)? |
+| "Address refused by the relay" | Public IP, hostname, or loopback: the relay only accepts literal private IPv4 addresses (§4.1). Put the remote machine on the homelab's VPN (§3.1). |
+| "The relay answers but not the machine" | Daemon stopped on the machine, machine firewall (§1), or missing VPN `PersistentKeepalive` (§3.1). |
+| "Pairing required" loop | Token revoked or `.zra/auth.json` reset: enter a new code (§2). |
+| "Wrong code" | Code changed (single use) or pairing locked after 10 failures: generate a new code from the tray console or `npm run pair`. |
+| "Machine unreachable" | Check status in the tray or with `npm run service` and `.zra/logs/daemon.log`. |
+| Zed not found at setup | Native install required (Flatpak/Snap not supported → set `zedDb`/`zedSettings` in `zra.config.json`, see `docs/en/limitations.md`). |
+| WebSocket refused (403) | Log: "origin … not allowed" → add the origin to `allowedOrigins` (§4.2). With `zra-relay`, nothing to declare. |
+| No PWA install prompt | Page served over `http://`: configure HTTPS via the relay or a certificate (§4). |
