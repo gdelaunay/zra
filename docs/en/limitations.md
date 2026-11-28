@@ -141,7 +141,7 @@ is.
 
 ## Threads of binary agents created outside ZRA: read-only
 
-Since 0.5.3, npx agents (claude-acp, pi-acp, qwen-code…) go through the shim
+npx agents (claude-acp, pi-acp, qwen-code…) go through the shim
 via their original entry: all their threads, old ones included, are drivable.
 Binary agents (non-node: opencode, kimi, amp…) keep a `… (zra)` entry
 alongside — `NODE_OPTIONS` has no effect on a binary. Their threads created
@@ -163,10 +163,10 @@ thread cannot be distinguished: another one may open. ZRA waits for the target
 session and fails cleanly after 30 s, but an agent was launched for nothing.
 Zed 1.28.1 offers no action or URL to open a thread by identifier
 (`zed://agent` only opens the panel, `parse_agent_url`).
-→ No reliable workaround in Zed 1.28.1. Will be addressed with thread renaming
-(a unique title per thread lifts the filter ambiguity), if that path is
-possible. The focus toggle, however, is fixed (`FocusCenterPane`, `openThread`
-recipe).
+→ No automatic workaround in Zed 1.28.1. In practice, renaming the thread gives
+it a unique title and lifts the filter ambiguity (for agents that support
+`session/set_title`, see `docs/en/acp.md`). The focus toggle, however, is
+avoided (`FocusCenterPane`, `openThread` recipe).
 
 ## Mobile background tab freeze (OS)
 
@@ -197,8 +197,6 @@ consequences (design D1, agent matrix in `docs/en/acp.md`):
 - **Listing outside git**: `node_modules` excluded (Zed would scan it, it is
   usually gitignored); empty folders absent (git lists files only, folders
   deduced from paths).
-- **Icons**: generic file/folder on the PWA side, not per extension like Zed
-  (`file_icons`).
 - **Keyboard fallback** (`uia` backend, agent having refused ACP injection):
   the text goes as-is into Zed's composer — mention links stay literal there,
   not converted to chips.

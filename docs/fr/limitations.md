@@ -142,7 +142,7 @@ en l'état.
 
 ## Threads d'agents binaires créés hors ZRA : lecture seule
 
-Depuis la 0.5.3, les agents npx (claude-acp, pi-acp, qwen-code…) passent par le
+Les agents npx (claude-acp, pi-acp, qwen-code…) passent par le
 shim via leur entrée d'origine : tous leurs threads, anciens compris, sont
 pilotables. Les agents binaires (non-node : opencode, kimi, amp…) gardent une
 entrée `… (zra)` à côté — `NODE_OPTIONS` n'a pas d'effet sur un binaire. Leurs
@@ -164,10 +164,10 @@ bon thread n'est pas distinguable : un autre peut s'ouvrir. ZRA attend la
 session visée et échoue proprement après 30 s, mais un agent a été lancé pour
 rien. Zed 1.28.1 n'offre ni action ni URL d'ouverture d'un thread par
 identifiant (`zed://agent` n'ouvre que le panneau, `parse_agent_url`).
-→ Pas de contournement fiable dans Zed 1.28.1. Sera traité avec le renommage
-des threads (un titre unique par thread lève l'ambiguïté du filtre), si cette
-voie est possible. La bascule du focus, elle, est corrigée (`FocusCenterPane`,
-recette `openThread`).
+→ Pas de contournement automatique dans Zed 1.28.1. En pratique, renommer le
+thread lui donne un titre unique et lève l'ambiguïté du filtre (pour les agents
+qui supportent `session/set_title`, voir `docs/fr/acp.md`). La bascule du focus,
+elle, est évitée (`FocusCenterPane`, recette `openThread`).
 
 ## Gel de l'onglet mobile en arrière-plan (OS)
 
@@ -199,8 +199,6 @@ diagnostics de Zed. Conséquences assumées (conception D1, matrice agents dans
 - **Listing hors git** : `node_modules` exclu (Zed le scannerait, il est
   généralement gitignore) ; dossiers vides absents (git ne liste que les
   fichiers, dossiers déduits des chemins).
-- **Icônes** : génériques fichier/dossier côté PWA, pas par extension comme
-  Zed (`file_icons`).
 - **Repli clavier** (backend `uia`, agent ayant refusé l'injection ACP) : le
   texte part tel quel dans le composer de Zed — les liens de mention y
   restent littéraux, pas convertis en puces.

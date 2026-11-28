@@ -777,7 +777,7 @@ Double de `elicitation_resolved` dans le ring buffer, pour la même raison que
    ne doit pouvoir bloquer l'IDE.
 8. **Journalisation.** Toute écriture venue du mobile (`send`, `set_option`,
    `respond_permission`, `respond_elicitation`, `new_thread`, `set_keep_awake`)
-   est tracée dans `%LOCALAPPDATA%\zra\injections.log`.
+   est tracée dans `.zra/injections.log`.
 
 ### Ce que la PWA ne fait jamais
 

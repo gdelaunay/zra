@@ -89,7 +89,7 @@ closed thread resolves the command **without** the preload or the `ZRA_*`
 (`withoutZraEnv`): the replay does not connect as a live shim.
 
 **Binary agent (non-node)** — `NODE_OPTIONS` has no effect: one more `custom`
-"… (zra)" entry in `agent_servers`, as before. Zed displays the entry's key:
+"… (zra)" entry in `agent_servers`. Zed displays the entry's key:
 `setup` names it after the agent's name in its registry, followed by `(zra)`.
 What `setup` sets, in essence:
 

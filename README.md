@@ -49,8 +49,7 @@ accès à distance, HTTPS et dépannage (`docs/fr/deploy.md`).
 2. `npm run setup -- uninstall --apply` : rend l'env des entrées d'origine,
    retire les entrées `… (zra)` et leurs raccourcis dans Zed (et le forçage
    XWayland sous Linux), avec sauvegarde.
-3. Supprimer `.zra/` et le dossier `zra` de `%LOCALAPPDATA%` (Linux
-   `~/.local/state/zra/`) : journaux, appareils appairés, prompts.
+3. Supprimer `.zra/` : journaux, appareils appairés, prompts.
 
 Les threads créés avec une entrée `… (zra)` restent dans la liste de Zed, mais
 sans agent pour les rouvrir ; ceux de l'entrée d'origine continuent de s'ouvrir
@@ -85,7 +84,7 @@ sans agent pour les rouvrir ; ceux de l'entrée d'origine continuent de s'ouvrir
 | `.zra/auth.json` | appareils appairés (jetons hachés) |
 | `.zra/logs/` | journaux du daemon et du shim |
 | `.zra/backups/` | sauvegardes du `settings.json` et du `keymap.json` de Zed avant chaque écriture |
-| `injections.log` (`%LOCALAPPDATA%\zra\`, Linux `~/.local/state/zra/`) | **chaque prompt envoyé depuis le mobile**, en clair (rotation à 5 Mo) |
+| `.zra/injections.log` | **chaque prompt envoyé depuis le mobile**, en clair (rotation à 5 Mo) |
 | `.zra/records/` | seulement avec `npm run setup -- install --record` (débogage) : **toutes les trames ACP**, conversations complètes, en clair, purgées après 14 jours |
 
 `.zra/` est ignoré par Git ; ne pas le partager avec le dossier du projet.

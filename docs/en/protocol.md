@@ -774,8 +774,7 @@ Duplicate of `elicitation_resolved` in the ring buffer, for the same reason as
    may be able to block the IDE.
 8. **Logging.** Every write coming from the phone (`send`, `set_option`,
    `respond_permission`, `respond_elicitation`, `new_thread`, `set_keep_awake`)
-   is logged in
-   `%LOCALAPPDATA%\zra\injections.log`.
+   is logged in `.zra/injections.log`.
 
 ### What the PWA never does
 

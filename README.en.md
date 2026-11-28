@@ -49,8 +49,7 @@ remote access, HTTPS and troubleshooting (`docs/en/deploy.md`).
 2. `npm run setup -- uninstall --apply`: restores the original entries' env,
    removes the `… (zra)` entries and their shortcuts in Zed (and the XWayland
    override on Linux), with a backup.
-3. Delete `.zra/` and the `zra` folder in `%LOCALAPPDATA%` (Linux
-   `~/.local/state/zra/`): logs, paired devices, prompts.
+3. Delete `.zra/`: logs, paired devices, prompts.
 
 Threads created with a `… (zra)` entry stay in the Zed list, but with no agent
 to reopen them; those of the original entry keep opening (without ZRA).
@@ -84,7 +83,7 @@ to reopen them; those of the original entry keep opening (without ZRA).
 | `.zra/auth.json` | paired devices (hashed tokens) |
 | `.zra/logs/` | daemon and shim logs |
 | `.zra/backups/` | backups of Zed's `settings.json` and `keymap.json` before each write |
-| `injections.log` (`%LOCALAPPDATA%\zra\`, Linux `~/.local/state/zra/`) | **every prompt sent from the phone**, in plain text (rotated at 5 MB) |
+| `.zra/injections.log` | **every prompt sent from the phone**, in plain text (rotated at 5 MB) |
 | `.zra/records/` | only with `npm run setup -- install --record` (debugging): **every ACP frame**, full conversations, in plain text, purged after 14 days |
 
 `.zra/` is ignored by Git; do not share it with the project folder.

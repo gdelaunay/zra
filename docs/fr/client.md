@@ -100,7 +100,6 @@ place au bouton réglages dans la même boîte, le TTL reste affiché sans bouge
 Le composer est un contenteditable à façade textarea (`editor.js`) : le
 brouillon reste du texte, Entrée envoie, Maj+Entrée et Ctrl+Entrée sautent une
 ligne, le collage est en texte brut, le champ grandit jusqu'à 40 % de l'écran.
-Les puces de mention arriveront avec `@`.
 
 Le composer propose les commandes de l'agent : taper `/` ouvre la complétion
 ancrée au caret (filtre fuzzy, description de l'item sélectionné en aparté) ;

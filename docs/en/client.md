@@ -98,7 +98,6 @@ button in the same box, the TTL stays put.
 The composer is a contenteditable with a textarea-like facade (`editor.js`):
 the draft stays plain text, Enter sends, Shift+Enter and Ctrl+Enter insert a
 newline, paste is plain text, and the field grows up to 40% of the screen.
-Mention chips will come with `@`.
 
 The composer offers the agent's commands: typing `/` opens the completion
 anchored to the caret (fuzzy filter, selected item's description in an aside);

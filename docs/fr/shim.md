@@ -89,7 +89,7 @@ relire un thread fermé résout la commande **sans** le preload ni les `ZRA_*`
 (`withoutZraEnv`) : la relecture ne se connecte pas comme un shim live.
 
 **Agent binaire (non-node)** — `NODE_OPTIONS` sans effet : une entrée `custom`
-« … (zra) » **de plus** dans `agent_servers`, comme avant. Zed affiche la clé de
+« … (zra) » **de plus** dans `agent_servers`. Zed affiche la clé de
 l'entrée : `setup` la nomme d'après le nom de l'agent dans son registry, suivi
 de `(zra)`. Ce que `setup` pose, en substance :
 

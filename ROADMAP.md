@@ -43,6 +43,10 @@ nu téléchargé depuis la release ne trouve pas `app/` et sort en erreur
 pour le grand public. Piste technique : stub auto-extracteur Rust (crate
 `zip` déjà au projet).
 
+### Titres de threads non uniques (réouverture)
+
+La recette `openThread` filtre le sidebar de Zed par le titre du thread et ouvre le premier résultat : quand plusieurs threads partagent le même titre par défaut (« New Agent Thread », agents qui ne nomment pas leurs threads), un autre peut s'ouvrir (`docs/fr/limitations.md`). À étudier : comment s'assurer que chaque thread ait un titre unique (renommage ACP, suffixe ou autre piste) même pour les agents qui ne supportent pas `session/set_title`.
+
 ---
 
 ## Planifié
