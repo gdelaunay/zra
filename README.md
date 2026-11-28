@@ -1,141 +1,77 @@
+<div align="center">
+
+<img src="zra-client/icons/icon.svg" alt="ZRA" width="88" height="88" />
+
 # ZRA — Zed Remote Agent
 
-[English](https://forgejo.gdelaunay.fr/gdelaunay/zra/src/branch/main/README.en.md)
+**Suivre et piloter depuis un téléphone les threads d'agents [ACP](https://agentclientprotocol.com) de [Zed](https://zed.dev), sur un ou plusieurs postes.**
 
-Suivre et piloter depuis le téléphone les threads d'agents [ACP](https://agentclientprotocol.com)
-de [Zed](https://zed.dev) : liste, streaming live, envoi, permissions, nouvelle session.
-ZRA relaie tel quel ce qui passe entre Zed et l'agent, et y ajoute ce qui vient du mobile.
-Pour ouvrir ou rouvrir un thread, il tape au clavier dans Zed (voir [Sécurité](#sécurité)).
+[![Release](https://img.shields.io/github/v/release/gdelaunay/zra?label=release&color=98971a)](https://forgejo.gdelaunay.fr/gdelaunay/zra/releases)
+[![CI](https://forgejo.gdelaunay.fr/gdelaunay/zra/actions/workflows/ci.yml/badge.svg)](https://forgejo.gdelaunay.fr/gdelaunay/zra/actions)
+[![Release workflow](https://forgejo.gdelaunay.fr/gdelaunay/zra/actions/workflows/release.yml/badge.svg)](https://forgejo.gdelaunay.fr/gdelaunay/zra/releases)
+[![Node](https://img.shields.io/badge/node-%E2%89%A5%2024-b8bb26)](https://nodejs.org)
+[![License: MIT](https://img.shields.io/badge/license-MIT-ebdbb2)](LICENSE)
 
-**État** : version 0.6.0. Vérifié sous Windows 11 et sur trois postes Linux
-(Ubuntu/GNOME/Wayland, Debian/KDE/X11, MX Linux/Xfce/X11), avec un téléphone Android.
+[**English**](https://forgejo.gdelaunay.fr/gdelaunay/zra/src/branch/main/README.en.md) · [**Télécharger**](https://forgejo.gdelaunay.fr/gdelaunay/zra/releases) · [**Mise en service**](docs/fr/deploy.md) · [**Documentation**](docs/fr/README.md) · [**Changelog**](https://forgejo.gdelaunay.fr/gdelaunay/zra/src/branch/main/CHANGELOG.md)
 
-**Langue** : français ou anglais. La PWA suit la langue du navigateur ; le daemon,
-le shim et les scripts suivent `ZRA_LANG=fr` ou `ZRA_LANG=en`, sinon la langue du
-système. Anglais si ce n'est pas le français.
-
-## Démarrage rapide
-
-**Prérequis** : Zed (installation native — Flatpak/Snap non supportés, voir
-`docs/fr/limitations.md`), Node ≥ 24.
-
-**Prérequis Linux** : `xdotool` — `sudo apt install xdotool`. Sous Wayland, le
-pilotage clavier exige Zed sous XWayland : `npm run setup -- xwayland --apply`
-(étape séparée, modifie le `.desktop` de Zed, sauvegardé).
-
-0. `git clone https://forgejo.gdelaunay.fr/gdelaunay/zra.git && cd zra` — aucun
-   `npm install` nécessaire pour l'utiliser.
-1. `npm run setup install apply`. Les agents npx de Zed (Claude, Codex, Gemini…)
-   passent par le shim via leur entrée d'origine — Zed garde leur installation
-   et leurs mises à jour, et tous leurs threads, anciens compris, deviennent
-   pilotables. Les agents binaires reçoivent une entrée `… (zra)` à côté.
-   Retrait propre : `npm run setup -- uninstall --apply` ; supprimer le dossier
-   ZRA sans uninstall ne casse pas les agents (preload fail-open).
-2. `npm run daemon`. Le daemon affiche son adresse (`http://192.168.x.x:7777`)
-   et un code d'appairage.
-3. Sur le téléphone, même Wi-Fi : ouvrir cette adresse, puis saisir le code.
-   Si la page ne charge pas : pare-feu et profil réseau (`docs/fr/deploy.md` §1).
-4. Dans Zed, ouvrir un thread avec un agent shimé (ex. `Claude Agent`) : il est
-   `live` sur le téléphone. Les threads des agents non enveloppés s'y lisent,
-   mais ne s'écrivent pas une fois fermés.
-
-Ensuite : démarrage automatique (`npm run service -- install --apply`),
-accès à distance, HTTPS et dépannage (`docs/fr/deploy.md`).
-
-## Désinstaller
-
-1. `npm run service -- stop`, puis `npm run service -- uninstall --apply` :
-   arrête le daemon et retire le démarrage automatique.
-2. `npm run setup -- uninstall --apply` : rend l'env des entrées d'origine,
-   retire les entrées `… (zra)` et leurs raccourcis dans Zed (et le forçage
-   XWayland sous Linux), avec sauvegarde.
-3. Supprimer `.zra/` : journaux, appareils appairés, prompts.
-
-Les threads créés avec une entrée `… (zra)` restent dans la liste de Zed, mais
-sans agent pour les rouvrir ; ceux de l'entrée d'origine continuent de s'ouvrir
-(sans ZRA).
-
-## Sécurité
-
-- **Un appareil appairé vaut un accès au poste** : ses prompts font exécuter
-  des commandes à l'agent, dans la limite des permissions de l'agent. Retirer un
-  appareil : `npm run pair -- revoke <id>`.
-- **Réseau local de confiance** (maison) : c'est l'hypothèse de ZRA. Le daemon
-  n'écoute jamais sur un réseau marqué « Public » par Windows ; sous Linux, le
-  restreindre avec `lanCidrs` dans `zra.config.json`.
-- **Trafic en clair** en HTTP : jeton et conversations sont lisibles par qui
-  écoute le réseau. Hors de chez soi : relais HTTPS ou tunnel (`docs/fr/deploy.md` §3-4).
-- **Appairage** : code à 6 chiffres, à usage unique, verrouillé après 10 essais
-  ratés ; `npm run pair` le rouvre avec un nouveau code.
-- **Loopback** exemptée d'appairage, sauf requête relayée par un proxy local
-  (détectée) ; `"auth": { "exemptLoopback": false }` pour la supprimer.
-- **Pilotage au clavier** (activé par défaut, averti au démarrage) : ouvrir ou
-  rouvrir un thread envoie de vraies touches à Zed (PowerShell sous Windows,
-  `xdotool` sous Linux). La fenêtre est vérifiée, pas le champ actif, et le
-  clavier est pris quelques secondes. Après une mise à jour de Zed, vérifier les
-  recettes (`npm run zed -- try <recette>`). `"zedControl": { "enabled": false }`
-  l'interdit : le « + » et la réouverture des threads fermés deviennent
-  indisponibles.
-
-## Ce que ZRA écrit sur le disque
-
-| Où | Quoi |
-|---|---|
-| `.zra/auth.json` | appareils appairés (jetons hachés) |
-| `.zra/logs/` | journaux du daemon et du shim |
-| `.zra/backups/` | sauvegardes du `settings.json` et du `keymap.json` de Zed avant chaque écriture |
-| `.zra/injections.log` | **chaque prompt envoyé depuis le mobile**, en clair (rotation à 5 Mo) |
-| `.zra/records/` | seulement avec `npm run setup -- install --record` (débogage) : **toutes les trames ACP**, conversations complètes, en clair, purgées après 14 jours |
-
-`.zra/` est ignoré par Git ; ne pas le partager avec le dossier du projet.
-
-## Commandes et docs
-
-| Dossier | Rôle |
-|---|---|
-| `zra-shim/` | enveloppe l'agent dans Zed (preload de l'entrée d'origine, ou entrée `… (zra)`), observe et injecte en ACP |
-| `zra-daemon/` | serveur WebSocket du poste : index des threads, routage, appairage, pilotage clavier de Zed |
-| `zra-client/` | PWA sans build, servie par le daemon, le relais ou tout serveur statique |
-| `zra-relay/` | relais HTTPS optionnel (homelab) : sert la PWA et relaie vers les postes par leur IP privée |
-| `scripts/` | installation, service, appairage, certificat, mise au point clavier |
-| `i18n/` | traduction anglaise des messages du daemon, du shim, du relais et des scripts (`en.json`, clés : texte français du code) ; celle de la PWA : `zra-client/js/en.js` |
-
-```sh
-npm run setup                        # état : entrées Zed, agents, daemon
-npm run setup install apply          # shime les agents de Zed (preload de l'entrée d'origine pour les npx, entrée … (zra) pour les binaires) + touche « nouveau thread »
-npm run setup -- uninstall --apply   # retire ZRA de Zed (env des entrées d'origine, entrées … (zra))
-npm run daemon                       # affiche l'adresse et le code d'appairage
-npm run daemon:dev                   # loopback seule
-npm run relay                        # relais HTTPS optionnel (homelab) : PWA + relais vers les postes par IP
-npm run service -- install --apply   # démarrage à l'ouverture de session (start, stop, logs, uninstall)
-npm run pair                         # code d'appairage, appareils appairés (revoke <id>)
-npm run zed -- probe | recipes | try <recette> [--apply]   # pilotage clavier
-npm run probe:agent <agent>          # poignée de main avec un agent, à travers le shim
-npm run mock                         # daemon bouchon, pour la PWA sans Zed
-npm test                             # npm install d'abord (jsdom, pour les tests de la PWA) ; vérifie aussi les traductions
-```
-
-Configuration : copier `zra.config.example.json` (commenté ; en anglais :
-`zra.config.example.en.json`) en `zra.config.json` à la racine — lu par le daemon
-et le shim, jamais committé (propre à chaque poste).
-
-| Doc | Contenu |
-|---|---|
-| `docs/fr/architecture.md` | la carte : composants, échanges, flux, fragilités, décisions |
-| `docs/fr/deploy.md` | mise en service sur le téléphone : réseau local, relais HTTPS, tunnel, service |
-| `docs/fr/protocol.md` | protocole PWA ↔ daemon |
-| `docs/fr/acp.md` | fiches ACP : méthodes, capacités, compatibilité des agents |
-| `docs/fr/daemon.md`, `docs/fr/shim.md`, `docs/fr/client.md` | un composant chacun : rôle, fichiers, tests |
-| `docs/fr/limitations.md` | ce qui n'est pas supporté, et pourquoi |
-| `docs/fr/zed.md` | correspondance avec Zed : dépendances, sources à vérifier, audit de l'interface |
-
-Fichiers de travail, à la racine : `ROADMAP.md` (versions à venir, idées)
-et `ISSUES.md` (issues ouvertes). Contenus tiers et leurs licences :
-`THIRD_PARTY_NOTICES.md`.
-
-Licence : MIT (`LICENSE`).
+</div>
 
 ---
 
-Développé avec Opus 5.5 dans Claude Code, et Qwen3.8-Max / Qwen3.8-Flash dans Pi,
-avec une relecture minimale.
+ZRA observe et injecte directement dans le flux ACP entre Zed et l'agent — aucun adaptateur propriétaire par agent, aucun diff recalculé, relais **fail-open** qui ne bloque jamais Zed. Pour créer une session ou rouvrir un thread fermé, il pilote la fenêtre Zed au clavier.
+
+- **Fil en direct et historique** : messages, réflexions, appels d'outils, diffs, terminaux, plans, commandes `/` et mentions `@` — interface calquée sur le panneau agent de Zed (8 thèmes Zed, français/anglais).
+- **Contrôle complet** : envoi, file d'attente, interruption, choix du mode et du modèle, réponses aux permissions et aux questions de l'agent (`AskUserQuestion`), ouverture de projet et de thread, renommage et suppression.
+- **Tous les agents ACP de Zed** : Claude, Codex, Gemini, Qwen, Pi, OpenCode, Goose, Kimi… Les agents npx passent par le shim via leur entrée d'origine : tous leurs threads, anciens compris, sont pilotables.
+- **Multi-postes, en direct ou via relais** : bascule instantanée entre plusieurs machines, sur le Wi-Fi local, à travers un VPN ou via `zra-relay` (point d'entrée HTTPS unique sur un homelab).
+- **Garde éveillé et notifications** : empêche le poste de se mettre en veille pendant un tour d'agent (ou pour une durée choisie) ; son de fin de tour (« tu-dum » de Zed) et notifications Web Push.
+
+## Installation
+
+**Prérequis** : [Zed](https://zed.dev) (installation native — Flatpak/Snap non supportés, voir [`docs/fr/limitations.md`](docs/fr/limitations.md)), [Node.js](https://nodejs.org) ≥ 24. Sous Linux : `xdotool` (`sudo apt install xdotool`).
+
+### Depuis une release (recommandé — Windows 11, Linux x64)
+
+1. Télécharger et extraire l'archive **`zra-<version>-<cible>.zip`** depuis les releases ([Forgejo](https://forgejo.gdelaunay.fr/gdelaunay/zra/releases) ou [GitHub](https://github.com/gdelaunay/zra/releases)).
+2. Lancer **`zra-tray`** : l'assistant s'ouvre dans le navigateur, installe ZRA sur le poste, câble les agents de Zed, configure le démarrage automatique et affiche l'adresse ainsi que le code d'appairage.
+3. Sur le téléphone (même Wi-Fi) : ouvrir l'adresse affichée (`http://192.168.x.x:7777`) et saisir le code à 6 chiffres.
+
+> **Mode Relais (homelab)** : le même binaire `zra-tray` permet de choisir le mode **Relais** pour servir la PWA en HTTPS et relayer vers tous vos postes par leur IP privée ([`docs/fr/deploy.md`](docs/fr/deploy.md) §4.1).
+
+### Depuis les sources (CLI)
+
+```sh
+git clone https://forgejo.gdelaunay.fr/gdelaunay/zra.git && cd zra   # aucun npm install requis
+npm run setup install apply          # câble les agents dans Zed (+ xwayland --apply sous Linux/Wayland)
+npm run daemon                       # démarre le daemon et affiche le code d'appairage
+npm run service -- install --apply   # optionnel : démarrage automatique à l'ouverture de session
+```
+
+Mise en service complète (pare-feu Windows, Wayland, VPN, relais HTTPS, certificats, désinstallation et dépannage) : **[`docs/fr/deploy.md`](docs/fr/deploy.md)**. Toutes les commandes CLI : **[`docs/fr/README.md`](docs/fr/README.md)**.
+
+## Sécurité et données locales
+
+- **Un appareil appairé vaut un accès au poste** : ses prompts font exécuter des commandes à l'agent (dans la limite de ses permissions). Révoquer un appareil : console de `zra-tray` ou `npm run pair -- revoke <id>`.
+- **Appairage obligatoire hors loopback** : code à 6 chiffres à usage unique, verrouillé après 10 échecs ; jetons stockés hachés dans `.zra/auth.json`.
+- **Écoute réseau restreinte** : jamais `0.0.0.0`, jamais sur un réseau marqué « Public » par Windows (sous Linux, restreindre avec `lanCidrs` dans `zra.config.json`). En HTTP local le trafic est en clair ; hors du réseau local, utiliser un VPN ou `zra-relay` en HTTPS ([`docs/fr/deploy.md`](docs/fr/deploy.md) §3–4).
+- **Pilotage clavier de Zed** : activé par défaut (averti au démarrage, vérifie la fenêtre au premier plan). Désactivable avec `"zedControl": { "enabled": false }` dans `zra.config.json` (désactive le « + » et la réouverture des threads fermés).
+- **Traces sur disque** : réglages et appareils appairés dans `%APPDATA%\zra` / `~/.config/zra` (ou `.zra/` en mode portable/dépôt) ; sauvegardes de Zed dans `.zra/backups/` ; **chaque prompt envoyé depuis le mobile** est journalisé en clair dans `.zra/injections.log` (rotation à 5 Mo).
+
+## Documentation
+
+| Page | Contenu |
+|---|---|
+| **[`docs/fr/README.md`](docs/fr/README.md)** | **Index complet de la documentation et aide-mémoire des commandes CLI** |
+| [`docs/fr/deploy.md`](docs/fr/deploy.md) | Mise en service : installation, réseau local, relais HTTPS, VPN, service, dépannage |
+| [`docs/fr/architecture.md`](docs/fr/architecture.md) | Architecture : composants, flux de données, sécurité, emplacements sur disque, décisions |
+| [`docs/fr/tray.md`](docs/fr/tray.md) | `zra-tray` : modes poste et relais, onboarding, console de gestion, mises à jour, self-install |
+| [`docs/fr/daemon.md`](docs/fr/daemon.md) · [`shim.md`](docs/fr/shim.md) · [`client.md`](docs/fr/client.md) | Fiches par composant : rôle, fonctionnement, fichiers, tests |
+| [`docs/fr/protocol.md`](docs/fr/protocol.md) · [`acp.md`](docs/fr/acp.md) · [`zed.md`](docs/fr/zed.md) | Contrats techniques : protocole WebSocket, méthodes ACP et compatibilité agents, sources Zed 1.28.1 |
+| [`docs/fr/limitations.md`](docs/fr/limitations.md) | Limitations connues et choix assumés |
+
+**Plateformes vérifiées** : Windows 11 et Linux (Ubuntu/GNOME/Wayland, Debian/KDE/X11, MX Linux/Xfce/X11), avec Android.  
+**Licence** : [MIT](LICENSE) (contenus tiers : [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).
+
+---
+
+<sub>Développé avec Opus 5.5 dans Claude Code, et Qwen3.8-Max / Qwen3.8-Flash dans Pi, avec une relecture minimale.</sub>
