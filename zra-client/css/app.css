@@ -270,7 +270,8 @@ button { cursor: pointer; }
 .header__meta {
   display: flex; align-items: center; gap: var(--sp-3); margin-left: var(--sp-2);
   font-size: var(--fs-sm); color: var(--text-muted);
-  min-width: 0; flex: 1 1 auto; overflow: hidden;
+  /* Ne rétrécit pas : le nom du projet est court, c'est le titre qui se tronque. */
+  flex: 1 0 auto;
 }
 .header__meta .path { font-family: var(--font-mono); }
 .header__agent { color: var(--icon-muted); flex: none; padding: 0 var(--sp-1); display: flex; }
@@ -278,8 +279,9 @@ button { cursor: pointer; }
  * l'encombrement total de 20 px de l'icône d'agent. */
 .header__agent--brand { padding: 0; margin: 0 1px 0 3px; }
 .header__right { display: flex; align-items: center; gap: var(--sp-3); flex: none; }
-/* Un peu d'air entre la pastille live et le filet qui suit. */
-.header__right .dot, .header__right .lock-dot { margin-right: var(--sp-3); }
+/* Pastille live : même air avant (nom du projet) qu'après (filet). */
+.header__right .dot, .header__right .lock-dot { margin-right: var(--sp-2); }
+.header__right .dot { margin-left: var(--sp-2); }
 
 /* Barre du bas — status_bar.rs : fond status_bar.background, padding 4,
  * hauteur 18 + 2 × 4 = 26. Dock droit seulement : filet puis boutons. */
