@@ -39,6 +39,10 @@
   --sp-5: 12px;
   --sp-6: 16px;
   --sp-7: 24px;
+  /* Gouttières du fil : entrées de l'agent (px 20 de Zed) et message
+   * utilisateur (px 8) — réduites sur mobile, où la largeur compte. */
+  --entry-px: 20px;
+  --user-px: 8px;
 
   --radius: 4px;
   --radius-lg: 6px;
@@ -503,12 +507,13 @@ span.group__name,span.group__meta,span.machine__awake-ttl,.group__chevron{ margi
 .thread__scroll > .turn-wrap { padding-bottom: 0; margin-top: var(--sp-6); }
 .entry-wrap { display: flex; justify-content: center; width: 100%; }
 .entry-wrap > * { width: 100%; max-width: 850px; }
+@media (max-width: 600px) { :root { --entry-px: 12px; --user-px: 4px; } }
 
 /* Message utilisateur — render_entry UserMessage : pt 8 pb 12 px 8 ; bulle
  * py 12 px 8, rayon 6, fond editor_background, bordure border. Non éditable
  * (agents ACP : pas de truncate) → pas d'ombre, pas de survol. Contenu =
  * éditeur : police buffer 12, interligne comfortable, texte brut. */
-.user-msg { padding: var(--sp-4) var(--sp-4) var(--sp-5); }
+.user-msg { padding: var(--sp-4) var(--user-px) var(--sp-5); }
 .user-msg .bubble {
   padding: var(--sp-5) var(--sp-4); border-radius: var(--radius-lg);
   background: var(--editor-background); border: 1px solid var(--border);
@@ -520,7 +525,7 @@ span.group__name,span.group__meta,span.machine__awake-ttl,.group__chevron{ margi
 .msg__status { margin-top: var(--sp-1); font-size: var(--fs-xs); color: var(--error); text-align: right; }
 
 /* Message de l'agent — render_entry AssistantMessage : px 20 py 6 (pb 16 si dernier). */
-.assistant-msg { padding: var(--sp-3) calc(var(--sp-5) + var(--sp-4)); display: flex; flex-direction: column; gap: var(--sp-5); }
+.assistant-msg { padding: var(--sp-3) var(--entry-px); display: flex; flex-direction: column; gap: var(--sp-5); }
 .assistant-msg.last { padding-bottom: var(--sp-6); }
 
 /* Réflexion — render_thinking_block : en-tête 13px muted, corps ml 6 pl 14
@@ -528,7 +533,7 @@ span.group__name,span.group__meta,span.machine__awake-ttl,.group__chevron{ margi
  * max-height) ; c'est le fil qui suit le bas pendant l'écriture. Dans Zed le
  * bloc est un chunk du message assistant (px_5) ; entrée à part chez nous, donc
  * mêmes marges horizontales 20 px que les autres entrées. */
-.thought { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0 calc(var(--sp-5) + var(--sp-4)); }
+.thought { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0 var(--entry-px); }
 .thought__head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 0 var(--sp-2) 0 0; cursor: pointer; width: 100%; text-align: left;
@@ -613,8 +618,8 @@ span.group__name,span.group__meta,span.machine__awake-ttl,.group__chevron{ margi
 /* ---------- appels d'outils (render_tool_call) ---------- */
 
 /* Disposition simple : my 4, mx 20 (16 à gauche si un emplacement). */
-.tool { margin: var(--sp-2) calc(var(--sp-5) + var(--sp-4)); }
-.tool.has-loc { margin-left: var(--sp-6); }
+.tool { margin: var(--sp-2) var(--entry-px); }
+.tool.has-loc { margin-left: calc(var(--entry-px) - var(--sp-2)); }
 .tool-head { display: flex; justify-content: space-between; align-items: center; position: relative; width: 100%; }
 .tool-label {
   display: flex; align-items: center; gap: var(--sp-3); position: relative; overflow: hidden; width: 100%;
@@ -652,13 +657,16 @@ span.group__name,span.group__meta,span.machine__awake-ttl,.group__chevron{ margi
 /* Disposition carte (édition, exécution, confirmation) : my 6, rayon 6,
  * bordure tool_card_border, fond editor_background, en-tête teinté. */
 .tool.card {
-  margin: var(--sp-3) calc(var(--sp-5) + var(--sp-4));
+  margin: var(--sp-3) var(--entry-px);
   border: 1px solid var(--tool-card-border); border-radius: var(--radius-lg);
   background: var(--editor-background); overflow: hidden;
 }
 .tool.card.failed { border-style: dashed; }
 .tool.card .tool-head { padding: var(--sp-1); border-radius: 5px 5px 0 0; background: var(--tool-card-header-bg); }
-.tool.card .tool-label { padding: 0 var(--sp-2); }
+.tool.card .tool-label { padding: 0 var(--sp-2); flex: 1; min-width: 0; width: auto; }
+/* Carte : stats dans le flux, le libellé se tronque avant au lieu de passer
+ * dessous ; hauteur nulle pour que le bouton (28 px) n'agrandisse pas l'en-tête. */
+.tool.card .tool-actions { position: static; flex-shrink: 0; height: 0; padding-left: var(--sp-4); }
 .tool.card .tool-label.has-loc { color: var(--text); }
 .tool.card .tool-label .fade { background: linear-gradient(90deg, transparent, var(--tool-card-header-bg)); }
 .tool.card:not(.is-open) .card-output, .tool.card:not(.is-open) .diff,
@@ -690,7 +698,7 @@ span.group__name,span.group__meta,span.machine__awake-ttl,.group__chevron{ margi
  * tool_card_header_bg, corps terminal. Hauteur libre (comme les réflexions) :
  * pas de max-height, c'est le fil qui suit le bas pendant l'exécution. */
 .term { border: 1px solid color-mix(in srgb, var(--border) 60%, transparent); border-radius: var(--radius-lg); overflow: hidden; background: var(--editor-background); }
-.tool.term { margin: var(--sp-3) calc(var(--sp-5) + var(--sp-4)); }
+.tool.term { margin: var(--sp-3) var(--entry-px); }
 .tool.term:not(.is-open) .term-body { display: none; }
 .term .term-head { cursor: pointer; }
 .term.failed { border-style: dashed; }
@@ -715,14 +723,14 @@ span.group__name,span.group__meta,span.machine__awake-ttl,.group__chevron{ margi
 .perm .btn .icon--xs { flex: none; }
 .perm__note { font-size: var(--fs-xs); color: var(--text-muted); padding: 0 var(--sp-2) var(--sp-1); }
 /* Permission générique (sans tool call) : carte à part, même charte. */
-.perm-card { margin: var(--sp-3) calc(var(--sp-5) + var(--sp-4)); border: 1px solid var(--tool-card-border); border-radius: var(--radius-lg); background: var(--editor-background); overflow: hidden; }
+.perm-card { margin: var(--sp-3) var(--entry-px); border: 1px solid var(--tool-card-border); border-radius: var(--radius-lg); background: var(--editor-background); overflow: hidden; }
 .perm-card__head { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); background: var(--tool-card-header-bg); font-size: var(--fs-md); }
 .perm-card__title { padding: var(--sp-4) var(--sp-4) 0; font-size: var(--fs-sm); }
 .perm-card .perm { border-top: 0; }
 .perm-card--done { opacity: .7; }
 
 /* Question de l'agent (élicitation) : carte, même charte que les outils. */
-.elicit { border: 1px solid var(--tool-card-border); border-radius: var(--radius-lg); overflow: hidden; background: var(--editor-background); margin: var(--sp-3) calc(var(--sp-5) + var(--sp-4)); }
+.elicit { border: 1px solid var(--tool-card-border); border-radius: var(--radius-lg); overflow: hidden; background: var(--editor-background); margin: var(--sp-3) var(--entry-px); }
 .elicit__head {
   display: flex; align-items: center; gap: var(--sp-3);
   padding: var(--sp-2) var(--sp-4); font-size: var(--fs-md);
@@ -778,7 +786,7 @@ span.group__name,span.group__meta,span.machine__awake-ttl,.group__chevron{ margi
 
 /* Indicateur de génération — render_generating : py 8 px 22 gap 8 ;
  * spinner braille « Dots » (1 s) ou « Sand » (2 s) en attente de confirmation. */
-.generating { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) calc(var(--sp-5) + var(--sp-6)); font-size: var(--fs-sm); color: var(--text-muted); }
+.generating { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) calc(var(--entry-px) + var(--sp-4)); font-size: var(--fs-sm); color: var(--text-muted); }
 .generating .slot { width: 8px; display: flex; justify-content: center; }
 .spinner { font-size: var(--fs-lg); line-height: var(--lh); color: var(--text-muted); width: 8px; display: inline-flex; justify-content: center; }
 .generating .turn__time { font-variant-numeric: tabular-nums; }
@@ -803,14 +811,14 @@ span.group__name,span.group__meta,span.machine__awake-ttl,.group__chevron{ margi
 .sysline {
   display: flex; align-items: center; gap: var(--sp-2);
   font-size: var(--fs-sm); color: var(--text-muted);
-  padding: var(--sp-2) calc(var(--sp-5) + var(--sp-4));
+  padding: var(--sp-2) var(--entry-px);
 }
 .sysline::before, .sysline::after { content: ""; height: 1px; background: var(--border-variant); flex: 1; }
 .sysline.warn { color: var(--warning); }
 
 /* Ligne de compaction — render_context_compaction : [filet][bouton][filet] gap 4,
  * px 20 ; corps déplié sous la ligne, chevron pivoté. */
-.session-sep { display: flex; align-items: center; gap: var(--sp-2); padding: 0 calc(var(--sp-5) + var(--sp-4)); }
+.session-sep { display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--entry-px); }
 .session-sep .divider-h { flex: 1; height: 1px; background: var(--border-variant); }
 .session-sep__btn {
   display: flex; align-items: center; gap: var(--sp-2); flex: none;
@@ -820,7 +828,7 @@ span.group__name,span.group__meta,span.machine__awake-ttl,.group__chevron{ margi
 .session-sep__btn:hover { background: var(--ghost-element-hover); }
 .session-sep__btn .icon { transition: transform .15s; }
 .compaction.warn .session-sep__btn { color: var(--warning); }
-.compaction__body { display: none; padding: 0 calc(var(--sp-5) + var(--sp-4)); }
+.compaction__body { display: none; padding: 0 var(--entry-px); }
 .compaction.is-open .compaction__body { display: block; }
 .compaction.is-open .session-sep__btn .icon:last-child { transform: rotate(180deg); }
 

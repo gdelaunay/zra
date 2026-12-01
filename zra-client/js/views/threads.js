@@ -186,7 +186,7 @@ export function ThreadsView({ navigate }) {
           },
             // Même ligne qu'un projet : dossier + nom, mais toujours neutre
             // (jamais vert — ce n'est pas un projet ouvert dans Zed).
-            icon('folder', 'icon--sm project__icon'),
+            icon('folder-clock', 'icon--sm project__icon'),
             h('span.project__name.truncate', { text: tr`Projets récents` }),
             icon(recentOpen ? 'chevron-down' : 'chevron-right', 'icon--sm project__chevron'),
             h('span.spacer'),
@@ -349,7 +349,7 @@ function wireMachineLongPress(head, id) {
  * survol seulement (comme les chevrons). */
 function newProjectRow(m) {
   return button('recent__head', { onclick: () => openProjectDialog(m) },
-    icon('folder', 'icon--sm project__icon'),
+    icon('folder-plus', 'icon--sm project__icon'),
     h('span.project__name.truncate', { text: tr`Nouveau projet` }),
     icon('plus', 'icon--sm project__chevron recent__plus'),
   )
