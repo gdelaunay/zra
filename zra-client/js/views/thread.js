@@ -907,6 +907,8 @@ function Composer({ key, agentName, selectors, onSend, onStop, getCommands = () 
     'aria-multiline': 'true',
     enterkeyhint: 'send',
     autocapitalize: 'sentences',
+    // Comme l'éditeur de Zed : pas de soulignés du correcteur dans le composer.
+    spellcheck: 'false',
     oninput: () => { store.setDraft(key, input.value); syncSend(); onCommandError(null); completion.update() },
     // Entrée envoie ; Maj+Entrée et Ctrl+Entrée sautent une ligne.
     // Pendant une composition (IME, accents morts), Entrée appartient à la saisie.
