@@ -270,6 +270,8 @@ export default {
   "Projets récents": "Recent projects",
   "Aucun thread pour « {0} ».": "No thread for \"{0}\".",
   "Rafraîchir": "Refresh",
+  "{0}/{1} postes · {2} live": "{0}/{1} machines · {2} live",
+  "{0}/{1} poste · {2} live": "{0}/{1} machine · {2} live",
   "En ligne": "Online",
   "Hors ligne": "Offline",
   "· Zed fermé": "· Zed closed",

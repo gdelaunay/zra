@@ -238,7 +238,9 @@ function header({ navigate }) {
     const machines = [...store.state.machines.values()]
     const online = machines.filter((m) => m.status === 'online').length
     const live = machines.flatMap((m) => m.threads).filter((t) => t.state === 'live').length
-    sub.textContent = `${online}/${machines.length} poste${machines.length > 1 ? 's' : ''} · ${live} live`
+    sub.textContent = machines.length > 1
+      ? tr`${online}/${machines.length} postes · ${live} live`
+      : tr`${online}/${machines.length} poste · ${live} live`
   }
   const offs = [store.on('machines', sync), store.on('threads', sync)]
   el.addEventListener('zra:unmount', () => offs.forEach((off) => off()))
