@@ -12,6 +12,11 @@ import {
   userChunk,
 } from './scenarios.js'
 import { tr } from '../i18n.js'
+import * as vitrine from './showcase.js'
+
+// `?mock=vitrine` : données du scénario vitrine (captures du README).
+const VITRINE = typeof location !== 'undefined' && /^vitrine(-en)?$/.test(new URLSearchParams(location.search).get('mock') ?? '')
+const SPECS = VITRINE ? vitrine.MACHINES : MACHINES
 
 // Libellés renvoyés avec `permission_resolved`, comme le ferait un vrai daemon
 // qui relit les `options` de l'agent.
@@ -47,7 +52,7 @@ export class MockLink {
     this.clientId = clientId
     this.status = 'idle'
     this.lastError = null
-    this.spec = MACHINES[id] || MACHINES['mock-desk']
+    this.spec = SPECS[id] || SPECS['mock-desk']
     this.threads = this.spec.threads.map((t) => ({ ...t }))
     // Sidebar de Zed simulé : `new_project` y ajoute ses dossiers.
     this.projects = (this.spec.projects ?? []).map((p) => ({ ...p }))
@@ -66,12 +71,18 @@ export class MockLink {
     this.latency = 40
   }
 
+  /** Postes du mock vitrine (sinon ceux par défaut du store). */
+  static configs = VITRINE
+    ? Object.entries(SPECS).map(([id, s]) => ({ id, url: `mock://${id}`, target: `mock://${id}`, label: s.name }))
+    : null
+
   get isMock() { return true }
 
   // ---- interface transport ----
 
   connect() {
     if (this.status === 'online') return
+    if (this.spec.offline) return this.setStatus('offline')
     this.setStatus('connecting')
     this.later(250, () => {
       this.setStatus('online')
@@ -83,7 +94,7 @@ export class MockLink {
       this.pushThreads()
       for (const t of this.threads) this.pushState(t.threadId)
       this.pushKeepAwake()
-      if (this.id === 'mock-desk') this.later(900, () => this.play('a1f39c0b', fullTurn('mode ro')))
+      if (this.id === 'mock-desk' && !VITRINE) this.later(900, () => this.play('a1f39c0b', fullTurn('mode ro')))
     })
   }
 
@@ -165,7 +176,8 @@ export class MockLink {
           return
         }
         this.later(700, () => this.push({
-          type: 'history', threadId: msg.threadId, updates: historyFor(msg.threadId), complete: true,
+          type: 'history', threadId: msg.threadId, complete: true,
+          updates: VITRINE ? [...(vitrine.HISTORIES[msg.threadId] ?? [])] : historyFor(msg.threadId),
         }))
         break
       }
@@ -284,10 +296,10 @@ export class MockLink {
           threadId: perm.threadId,
           requestId: msg.requestId,
           optionId: msg.optionId,
-          optionName: PERMISSION_LABELS[msg.optionId] || msg.optionId,
+          optionName: (VITRINE ? vitrine.PERM_OPTIONS.find((o) => o.optionId === msg.optionId)?.name : PERMISSION_LABELS[msg.optionId]) || msg.optionId,
           by: 'mobile',
         })
-        this.play(perm.threadId, permissionFollowUp(perm.toolCallId, allowed))
+        this.play(perm.threadId, (perm.followUp ?? permissionFollowUp)(perm.toolCallId, allowed))
         break
       }
       // Réponse à une question de l'agent : il reprend son tour avec la réponse.
@@ -319,6 +331,11 @@ export class MockLink {
 
   deliver(threadId, text) {
     this.pushEvent(threadId, userChunk(text))
+    if (VITRINE && threadId === vitrine.SHOWCASE_THREAD) {
+      const { steps, requestId, toolCallId } = vitrine.showcaseTurn()
+      this.pendingPerms.set(requestId, { threadId, toolCallId, followUp: vitrine.showcaseFollowUp })
+      return this.play(threadId, steps, { hold: true })
+    }
     this.play(threadId, /\blong\b|\battends\b/i.test(text) ? longTurn() : shortTurn(text))
   }
 

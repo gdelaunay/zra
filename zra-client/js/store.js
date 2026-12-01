@@ -51,7 +51,7 @@ export function init({ mock = null } = {}) {
   MockLink = mock
   state.mock = Boolean(mock)
   const configs = mock
-    ? [
+    ? mock.configs ?? [
         { id: 'mock-desk', url: 'mock://desk', target: 'mock://desk', label: 'DESK-ZED' },
         { id: 'mock-laptop', url: 'mock://laptop', target: 'mock://laptop', label: 'LAPTOP-ZED' },
       ]
