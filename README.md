@@ -18,6 +18,14 @@
 
 ---
 
+<div align="center">
+
+<img src="docs/assets/screenshots/machines.png" alt="Postes et projets" width="260" />
+<img src="docs/assets/screenshots/demo.gif" alt="Démo : un tour d’agent piloté depuis le téléphone" width="260" />
+<img src="docs/assets/screenshots/pr.png" alt="Tests et description de PR" width="260" />
+
+</div>
+
 ZRA observe et injecte directement dans le flux ACP entre Zed et l'agent — aucun adaptateur propriétaire par agent, aucun diff recalculé, relais **fail-open** qui ne bloque jamais Zed. Pour créer une session ou rouvrir un thread fermé, il pilote la fenêtre Zed au clavier.
 
 - **Fil en direct et historique** : messages, réflexions, appels d'outils, diffs, terminaux, plans, commandes `/` et mentions `@` — interface calquée sur le panneau agent de Zed (8 thèmes Zed, français/anglais).

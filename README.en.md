@@ -18,6 +18,14 @@
 
 ---
 
+<div align="center">
+
+<img src="docs/assets/screenshots/machines.en.png" alt="Machines and projects" width="260" />
+<img src="docs/assets/screenshots/demo.en.gif" alt="Demo: an agent turn driven from the phone" width="260" />
+<img src="docs/assets/screenshots/pr.en.png" alt="Tests and PR description" width="260" />
+
+</div>
+
 ZRA observes and injects directly into the ACP stream between Zed and the agent — no per-agent proprietary adapter, no recomputed diffs, and a **fail-open** relay that never blocks Zed. To create a session or reopen a closed thread, it drives the Zed window with the keyboard.
 
 - **Live stream and history**: messages, thoughts, tool calls, diffs, terminals, plans, `/` commands and `@` mentions — UI modeled after Zed's agent panel (8 Zed themes, French/English).
