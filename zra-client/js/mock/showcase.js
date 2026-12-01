@@ -209,3 +209,20 @@ export function showcaseFollowUp(toolCallId, allowed) {
   ]
 }
 
+// Icônes de poste figées pour les captures (pas de réglage dans l'app) :
+// le rendu de la liste est refait à chaque update, on repasse derrière.
+const MACHINE_ICONS = {
+  'mock-desk': 'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 21h8M12 17v4',
+  'mock-laptop': 'M6 4h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM2 20h20',
+}
+
+export function patchMachineIcons() {
+  const apply = () => {
+    for (const [id, d] of Object.entries(MACHINE_ICONS)) {
+      const path = document.querySelector(`.machine__head[data-machine="${id}"] .group__icon path`)
+      if (path && path.getAttribute('d') !== d) path.setAttribute('d', d)
+    }
+  }
+  new MutationObserver(apply).observe(document.body, { childList: true, subtree: true })
+  apply()
+}

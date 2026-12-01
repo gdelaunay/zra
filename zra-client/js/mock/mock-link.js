@@ -17,6 +17,7 @@ import * as vitrine from './showcase.js'
 // `?mock=vitrine` : données du scénario vitrine (captures du README).
 const VITRINE = typeof location !== 'undefined' && /^vitrine(-en)?$/.test(new URLSearchParams(location.search).get('mock') ?? '')
 const SPECS = VITRINE ? vitrine.MACHINES : MACHINES
+if (VITRINE) vitrine.patchMachineIcons()
 
 // Libellés renvoyés avec `permission_resolved`, comme le ferait un vrai daemon
 // qui relit les `options` de l'agent.
