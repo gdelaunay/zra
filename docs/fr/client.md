@@ -210,7 +210,7 @@ décliné dans `icons/` depuis une source unique par
 | `favicon-32.png` | fallback favicon (Safari), fond sombre |
 | `apple-touch-icon.png` | écran d'accueil iOS, fond plein |
 | `icon-192.png` | manifest `any` (fallback lanceur), fond sombre arrondi, mark en zone sûre |
-| `icon-maskable.png` | manifest `maskable`, mark dans la zone sûre |
+| `icon-maskable.png` | manifest `maskable`, mark au cercle garanti Android (Ø 66 dp sur le canvas 108 dp de l’adaptive icon, plus strict que le cercle web Ø 80 %) |
 | `badge.png` / `badge.svg` | badge de notification (barre de statut mobile), silhouette blanche |
 | `tray.png` | tray système (embarqué dans `zra-tray`) : variante sombre, couleur sur transparent |
 | `tray-light.png` | tray système : variante claire, couleur sur transparent |

@@ -29,10 +29,16 @@ const TRAIT = 76
 // les variantes.
 const CX = 256, CY = 256, RMAX = 176 * Math.SQRT2 + TRAIT / 2 // 286.9
 // BIG : marges ~42 px/côté (~8 %) — favicon, header, badge, tray ; le mark a
-// déjà cette marge à l'échelle 1. SAFE : tient dans la zone sûre maskable
-// (cercle Ø 410, rayon 205) pour les icônes à masque arrondi.
+// déjà cette marge à l'échelle 1. SAFE : cercle sûr « web » (Ø 80 %, rayon 205)
+// pour les icônes sans masque lanceur (iOS, fallback any).
 const BIG = (256 - 42) / 214 // 1.0
 const SAFE = 205 / RMAX // 0.7145
+// MASKABLE : Android convertit l'icône maskable en adaptive icon — canvas
+// 108 dp, cercle garanti Ø 66 dp (~61 %), plus strict que le cercle web Ø 80 %.
+// C'est lui qui gouverne : sinon les pointes du Z sont rognées par le masque
+// du lanceur (constaté sur l'icône Android). Docs Android « Adaptive icons »,
+// web.dev « maskable icon », progressivewebapps.com (guide icônes).
+const MASKABLE = (512 * 33 / 108) / RMAX // 0.5453
 
 function markInner(topAttr, accAttr) {
   return `
@@ -114,12 +120,14 @@ await png(doc(place(markLight, BIG)), 64, 'tray-light.png')
 await png(doc(place(markColor, SAFE), FOND, 96), 192, 'icon-192.png')
 await png(doc(place(markColor, BIG), FOND), 32, 'favicon-32.png')
 
-// Écran d’accueil iOS + maskable Android : fond plein, mark dans la zone sûre
-// (masque arrondi : les pointes diagonales ne doivent pas être rognées).
+// Écran d'accueil iOS : fond plein, mark au cercle sûr web (iOS ne masque pas
+// au-delà des coins arrondis, on garde le mark grand).
 await png(doc(place(markColor, SAFE), FOND), 180, 'apple-touch-icon.png')
-await png(doc(place(markColor, SAFE), FOND), 512, 'icon-maskable.png')
+// Maskable Android : fond plein, mark au cercle Ø 66 dp — visible en entier
+// quel que soit le masque du lanceur (cercle, squircle, etc.).
+await png(doc(place(markColor, MASKABLE), FOND), 512, 'icon-maskable.png')
 
-// Icône de fichier de l’exe Windows (Explorateur, raccourci Menu Démarrer) :
+// Icône de fichier de l'exe Windows (Explorateur, raccourci Menu Démarrer) :
 // ressource Win32 embarquée à la compilation par zra-tray/build.rs (winresource).
 await ico([16, 32, 48, 256], join('zra-tray', 'zra-tray.ico'))
 

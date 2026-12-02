@@ -209,7 +209,7 @@ into `icons/` from a single source by
 | `favicon-32.png` | favicon fallback (Safari), dark background |
 | `apple-touch-icon.png` | iOS home screen, full background |
 | `icon-192.png` | manifest `any` (launcher fallback), rounded dark background, mark in the safe zone |
-| `icon-maskable.png` | manifest `maskable`, mark within the safe zone |
+| `icon-maskable.png` | manifest `maskable`, mark within Android's guaranteed circle (Ø 66 dp on the adaptive icon's 108 dp canvas, stricter than the Ø 80% web circle) |
 | `badge.png` / `badge.svg` | notification badge (mobile status bar), white silhouette |
 | `tray.png` | system tray (embedded in `zra-tray`): dark variant, color on transparent |
 | `tray-light.png` | system tray: light variant, color on transparent |
