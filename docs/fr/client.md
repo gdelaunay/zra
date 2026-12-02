@@ -101,6 +101,14 @@ ligne, le collage est en texte brut, le champ grandit jusqu'à 40 % de l'écran 
   atomique sérialisée `[@nom](file:///…)`, convertie en blocs ACP par le daemon
   à l'envoi (`docs/fr/acp.md`, garde de chemin `protocol.md` §9).
 
+Le fil d'un thread est **fenêtré** (`vfeed.js`, comme le `ListState` de Zed) :
+au-delà de 60 entrées, seules celles proches du viewport (± 2 écrans) restent
+montées au DOM, les autres ne pèsent que par leur hauteur (mesurée au premier
+passage, spacers entre zones montées) ; les 2 dernières entrées restent
+toujours montées — le streaming écrit à la fin. Le scroll est ancré au
+contenu quand la mesure remplace l'estimation : rien ne saute sous les yeux.
+Un fil courant (≤ 60 entrées) garde le rendu historique, sans couche virtuelle.
+
 ## Contrat avec le daemon
 
 → **`docs/fr/protocol.md`** : contrat complet, message par message, avec les

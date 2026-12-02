@@ -1,7 +1,7 @@
 // Service worker : coquille de cache (v1) + Web Push (fin de tour, `push.js`).
 // Réseau d'abord partout (coquille comprise), cache en repli hors tunnel.
 
-const VERSION = 'zra-v12'
+const VERSION = 'zra-v13'
 /** Au-delà, le réseau est tenu pour absent (hors tunnel) : on sert le cache. */
 const NETWORK_TIMEOUT_MS = 3000
 const SHELL = [
@@ -45,6 +45,7 @@ const SHELL = [
   './js/push.js',
   './js/sound.js',
   './js/callout.js',
+  './js/vfeed.js',
   './js/completion.js',
   './js/editor.js',
   './js/mentions.js',

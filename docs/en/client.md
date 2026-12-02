@@ -100,6 +100,14 @@ newline, paste is plain text, and the field grows up to 40% of the screen:
   **chip** serialized `[@name](file:///…)`, converted to ACP blocks by the
   daemon on send (`docs/en/acp.md`, path guard `protocol.md` §9).
 
+A thread's feed is **windowed** (`vfeed.js`, like Zed's `ListState`): past
+60 entries, only those near the viewport (± 2 screens) stay mounted in the
+DOM, the others weigh only by their height (measured on first pass, spacers
+between mounted zones); the last 2 entries stay always mounted — streaming
+writes at the end. Scroll is anchored to content when measurement replaces
+estimation: nothing jumps under your eyes. An ordinary thread (≤ 60 entries)
+keeps the historic rendering, with no virtual layer.
+
 ## Contract with the daemon
 
 → **`docs/en/protocol.md`**: full contract, message by message, with the

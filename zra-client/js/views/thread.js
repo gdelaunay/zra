@@ -15,6 +15,7 @@ import { tr, locale } from '../i18n.js'
 import { composerCompletion, validateSlash } from '../completion.js'
 import { renderCallout } from '../callout.js'
 import { editable } from '../editor.js'
+import { createFeed } from '../vfeed.js'
 
 /** Avis rendu en callout (pas dans le fil) : warn/error, ou info éphémère
  * (`untilSend` — « Tour interrompu », effacé à l'envoi suivant). */
@@ -60,12 +61,25 @@ export function ThreadView({ key, navigate }) {
   store.openThread(key)
 
   const feed = h('div.scroll.thread__scroll')
+  // Le fil virtuel vit dans un wrapper : les entrées fenêtrées d'un côté,
+  // l'indicateur de tour et la ligne d'état en enfants directs du feed
+  // (sélecteurs `.thread__scroll > .turn-wrap` / `> :last-child`).
+  const entriesWrap = h('div.thread__entries')
+  feed.append(entriesWrap)
+  // Rendu fenêtré : seules les entrées proches du viewport restent montées
+  // (hauteurs mesurées en placeholders), les 2 dernières toujours — le
+  // streaming écrit à la fin. Sous 60 entrées, rien ne change : tout monté.
+  const vf = createFeed({
+    container: entriesWrap, scroller: feed,
+    render: renderFeedEntry, estimate: estimateHeight,
+  })
+  /** Cartes épinglées pour la barre d’activité (permissions, questions). */
+  const activityPins = new Set()
   // Scrollbar sur geste uniquement : le tail-following (scrollToEnd) ne doit
   // pas la révéler à chaque chunk. revealSb pour les sauts initiés par l'utilisateur.
   const revealSb = scrollbarOnGestures(feed)
-  const nodes = new Map()
   let stick = true
-  /** Le thread a déjà été vu dans l'index : sa disparition = suppression, on quitte. */
+  /** Le thread a déjà été vu dans l’index : sa disparition = suppression, on quitte. */
   let hadThread = false
   const activity = h('div.activity.hidden')
   const activityWrap = h('div.activity-wrap', {}, activity)
@@ -221,13 +235,28 @@ export function ThreadView({ key, navigate }) {
   function syncActivity() {
     const tl = store.ensureTimeline(key)
     clear(activity)
+    // Cartes épinglées : permission en attente et question de l’agent — montées
+    // même hors fenêtre, pour la barre (visibilité, saut) et la réponse directe.
+    const want = new Set()
+    for (const p of tl.pendingPermissions()) {
+      const tool = tl.byToolCall.get(p.toolCallId)
+      if (tool) want.add(tool.id)
+    }
+    for (const e of tl.pendingElicitations()) want.add(e.id)
+    for (const id of want) if (!activityPins.has(id)) { activityPins.add(id); vf.pin(id) }
+    for (const id of activityPins) if (!want.has(id)) { activityPins.delete(id); vf.unpin(id) }
     const pending = tl.pendingPermissions().filter((p) => !p.pendingOptionId)
     const first = pending[0]
-    const node = first && nodes.get(tl.byToolCall.get(first.toolCallId)?.id)
+    const cardId = first && tl.byToolCall.get(first.toolCallId)?.id
+    const node = first && vf.mounted(cardId)
     if (first && !(node && inView(node))) {
       activity.append(
         button('awaiting-head', {
-          onclick: () => { stick = false; node?.scrollIntoView?.({ block: 'center' }); revealSb() },
+          onclick: () => {
+            stick = false
+            if (cardId) vf.ensure(cardId)?.scrollIntoView?.({ block: 'center' })
+            revealSb()
+          },
         },
           icon('alert-triangle', 'icon--sm'),
           h('span', { text: pending.length > 1 ? tr`En attente de confirmation (${pending.length}).` : tr`En attente de confirmation` }),
@@ -260,6 +289,34 @@ export function ThreadView({ key, navigate }) {
 
   // ---- rendu du flux ----
 
+  /** Rendu d’une entrée par le fil virtuel (montage initial ou remontage). */
+  function renderFeedEntry(entry) {
+    const tl = store.ensureTimeline(key)
+    const isLast = tl.entries[tl.entries.length - 1]?.id === entry.id
+    const node = renderEntry(entry, { ...ctx(), isLast })
+    node._zraLen = textLength(entry.blocks)
+    return node
+  }
+
+  /** Hauteur estimée d’une entrée jamais vue : la seule précision exigée d’un
+   * placeholder au défilement — corrigée à la première mesure réelle. */
+  function estimateHeight(entry) {
+    const lines = (n) => Math.ceil(n / 70)
+    switch (entry.type) {
+      case 'user': return 96 + lines(textLength(entry.blocks)) * 20
+      case 'agent': return 52 + lines(textLength(entry.blocks)) * 20
+      case 'thought': return entry.open || settings.alwaysShowThoughts
+        ? 76 + lines(textLength(entry.blocks)) * 20 : 40
+      case 'tool': return 120
+      case 'permission': return 260
+      case 'elicitation': return 320
+      case 'plan': return 0
+      case 'notice': return 44
+      case 'compaction': return 48
+      default: return 180
+    }
+  }
+
   function ctx() {
     const tl = store.ensureTimeline(key)
     return {
@@ -277,23 +334,15 @@ export function ThreadView({ key, navigate }) {
   }
 
   function paintAll() {
-    clear(feed)
-    nodes.clear()
-    // Un rendu complet affiche tout : rien à révéler.
+    // Un rendu complet ne monte que la fenêtre visible (fil virtuel) — les
+    // entrées lointaines ne se rendent qu’en y arrivant.
     reveals.clear()
     const tl = store.ensureTimeline(key)
-    const c = ctx()
-    tl.entries.forEach((entry, i) => {
-      // Avis warn/error et infos éphémères : rendus en callout (paintCallout), pas montés dans le fil.
-      if (isCalloutNotice(entry)) return
-      const node = renderEntry(entry, { ...c, isLast: i === tl.entries.length - 1 })
-      node._zraLen = textLength(entry.blocks)
-      nodes.set(entry.id, node)
-      feed.append(node)
-    })
+    vf.setAll(tl.entries.filter((e) => !isCalloutNotice(e)))
     paintStatusLines()
     syncTurn()
     scrollToEnd(true)
+    vf.sync()
     syncActivity()
   }
 
@@ -371,7 +420,7 @@ export function ThreadView({ key, navigate }) {
     revealing = false
     let more = false
     for (const [id, r] of reveals) {
-      const node = nodes.get(id)
+      const node = vf.mounted(id)
       if (!node?.isConnected) { reveals.delete(id); continue }
       const full = textLength(r.entry.blocks)
       const live = isLive(r.entry)
@@ -409,36 +458,36 @@ export function ThreadView({ key, navigate }) {
     // Avis warn/error : callout, pas de nœud dans le fil.
     if (isCalloutNotice(change.entry)) return
     const tl = store.ensureTimeline(key)
-    const c = ctx()
     const isLast = tl.entries[tl.entries.length - 1]?.id === change.entry.id
-    const prev = nodes.get(change.entry.id)
+    const prev = vf.mounted(change.entry.id)
     const pending = reveals.get(change.entry.id)
     if (isLive(change.entry) || (pending && pending.shown < textLength(change.entry.blocks))) {
       if (!prev) {
         // Nouveau message : monté vide, le texte arrive par `revealFrame`.
-        const node = renderEntry({ ...change.entry, blocks: [] }, { ...c, isLast })
+        const node = renderEntry({ ...change.entry, blocks: [] }, { ...ctx(), isLast })
         node._zraLen = 0
-        feed.append(node)
-        nodes.set(change.entry.id, node)
+        vf.append(change.entry, node)
       }
       reveal(change.entry, prev)
       return
     }
     reveals.delete(change.entry.id)
-    const node = renderEntry(change.entry, { ...c, isLast })
+    // Entrée hors fenêtre du fil virtuel : rien à repeindre — elle se rendra
+    // fraîche (donc à jour) à son remontage.
+    if (!prev && vf.has(change.entry.id)) return
+    const node = renderEntry(change.entry, { ...ctx(), isLast })
     node._zraLen = textLength(change.entry.blocks)
     if (prev) {
-      // Conserve l'état d'ouverture des blocs déjà dépliés par l'utilisateur.
+      // Conserve l’état d’ouverture des blocs déjà dépliés par l’utilisateur.
       preserveOpen(prev, node)
-      prev.replaceWith(node)
+      vf.replace(change.entry.id, node)
     } else {
-      feed.append(node)
+      vf.append(change.entry, node)
     }
-    nodes.set(change.entry.id, node)
     // Une demande se peint dans la carte de son tool call.
     if (change.entry.type === 'permission') {
       const tool = tl.byToolCall.get(change.entry.toolCallId)
-      if (tool && nodes.has(tool.id)) patch({ op: 'update', entry: tool })
+      if (tool && vf.mounted(tool.id)) patch({ op: 'update', entry: tool })
     }
   }
 
@@ -448,22 +497,23 @@ export function ThreadView({ key, navigate }) {
     const tl = store.ensureTimeline(key)
     let meta = false
     for (const payload of batch) {
-      for (const e of payload.removed || []) { nodes.get(e.id)?.remove(); nodes.delete(e.id) }
+      for (const e of payload.removed || []) vf.remove(e.id)
       for (const change of payload.changes || []) {
         // État de la session (consommation, titre) : rien à peindre dans le fil.
         if (change.op === 'meta') { meta = true; continue }
         if (change.op === 'add') {
           // l'entrée précédente perd son curseur de frappe
           const prevEntry = tl.entries[tl.entries.indexOf(change.entry) - 1]
-          if (prevEntry && nodes.has(prevEntry.id)) patch({ op: 'update', entry: prevEntry })
+          if (prevEntry && vf.mounted(prevEntry.id)) patch({ op: 'update', entry: prevEntry })
         }
         patch(change)
       }
     }
-    if (nodes.size) feed.querySelector('.thread__status')?.remove()
+    if (vf.count) feed.querySelector('.thread__status')?.remove()
     if (meta) syncMeta()
     syncTurn()
     scrollToEnd()
+    vf.relayout()
     syncActivity()
     paintCallout()
     syncStatusDot()
@@ -489,13 +539,13 @@ export function ThreadView({ key, navigate }) {
   function repaintPermissions() {
     const tl = store.ensureTimeline(key)
     for (const entry of tl.pendingPermissions()) {
-      if (nodes.has(entry.id)) patch({ op: 'update', entry })
+      if (vf.mounted(entry.id)) patch({ op: 'update', entry })
       const tool = tl.byToolCall.get(entry.toolCallId)
-      if (tool && nodes.has(tool.id)) patch({ op: 'update', entry: tool })
+      if (tool && vf.mounted(tool.id)) patch({ op: 'update', entry: tool })
     }
-    // Questions de l'agent : répondables ou non selon le même état.
+    // Questions de l’agent : répondables ou non selon le même état.
     for (const entry of tl.pendingElicitations()) {
-      if (nodes.has(entry.id)) patch({ op: 'update', entry })
+      if (vf.mounted(entry.id)) patch({ op: 'update', entry })
     }
     syncActivity()
   }
@@ -778,9 +828,16 @@ export function ThreadView({ key, navigate }) {
     if (max - top < 60 && top > lastTop) stick = true
     lastTop = top
     jump.classList.toggle('hidden', stick)
+    // Fenêtre virtuelle : la suit au défilement (rAF coalescé dans vfeed).
+    vf.relayout()
     // La permission en attente rejoint la barre quand sa carte sort de la vue.
     if (store.ensureTimeline(key).pendingPermissions().length) syncActivitySoon()
   })
+
+  // Rotation / redimensionnement : les hauteurs mesurées ne valent plus ;
+  // en suivi du bas, on y revient d’office (le relayout corrige ensuite).
+  const onResize = () => { vf.resetHeights(); if (stick) scrollToEnd() }
+  window.addEventListener('resize', onResize)
 
   const offs = [
     // Jeu d'icônes changé : les puces de mention du fil se repeignent.
@@ -825,11 +882,12 @@ export function ThreadView({ key, navigate }) {
     el,
     // Timeline déjà en mémoire (retour sur le thread) : le premier rendu a eu
     // lieu hors du document, son défilement n'a rien fait.
-    mounted() { scrollToEnd(true) },
+    mounted() { scrollToEnd(true); vf.sync() },
     destroy() {
       offs.forEach((off) => off())
       window.removeEventListener('pointerup', onPointerUp)
       window.removeEventListener('pointercancel', onPointerUp)
+      window.removeEventListener('resize', onResize)
       clearInterval(turnTimer)
       clearTimeout(reopenTimer)
       bottombar.destroy()
