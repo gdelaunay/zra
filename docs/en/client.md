@@ -213,6 +213,7 @@ into `icons/` from a single source by
 | `badge.png` / `badge.svg` | notification badge (mobile status bar), white silhouette |
 | `tray.png` | system tray (embedded in `zra-tray`): dark variant, color on transparent |
 | `tray-light.png` | system tray: light variant, color on transparent |
+| `zra-tray.ico` (in `zra-tray/`) | Windows exe file icon (Explorer, Start menu shortcut), Win32 resource embedded by `build.rs` (`winresource`) |
 
 Gruvbox colors: neutral `#ebdbb2`, accent `#b8bb26` (dark) / `#98971a`
 (light). The tray picks its variant from the Windows taskbar theme

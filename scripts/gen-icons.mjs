@@ -66,6 +66,31 @@ async function png(svgStr, size, file) {
   console.log(`  ${file} (${size}²)`)
 }
 
+// ICO Windows (entrées PNG, aucun outil tiers) : header ICONDIR + une entrée
+// 16 o par taille + les PNG concaténés. Larg./haut. à 256 → octet 0.
+async function ico(sizes, file) {
+  const svg = Buffer.from(doc(place(markColor, BIG), FOND))
+  const pngs = []
+  for (const s of sizes) pngs.push(await sharp(svg).resize(s, s).png().toBuffer())
+  const out = Buffer.alloc(6 + 16 * sizes.length + pngs.reduce((n, p) => n + p.length, 0))
+  out.writeUInt16LE(1, 2) // type : icône
+  out.writeUInt16LE(sizes.length, 4)
+  let offset = 6 + 16 * sizes.length
+  sizes.forEach((s, i) => {
+    const e = 6 + 16 * i
+    out.writeUInt8(s === 256 ? 0 : s, e)
+    out.writeUInt8(s === 256 ? 0 : s, e + 1)
+    out.writeUInt16LE(1, e + 4) // plans
+    out.writeUInt16LE(32, e + 6) // profondeur
+    out.writeUInt32LE(pngs[i].length, e + 8)
+    out.writeUInt32LE(offset, e + 12)
+    pngs[i].copy(out, offset)
+    offset += pngs[i].length
+  })
+  await writeFile(file, out)
+  console.log(`  ${file} (ICO ${sizes.join('/')}²) ${Math.round(out.length / 1024)} Kio`)
+}
+
 await mkdir(OUT, { recursive: true })
 console.log('Génération des icônes ZRA →', OUT)
 
@@ -89,9 +114,13 @@ await png(doc(place(markLight, BIG)), 64, 'tray-light.png')
 await png(doc(place(markColor, SAFE), FOND, 96), 192, 'icon-192.png')
 await png(doc(place(markColor, BIG), FOND), 32, 'favicon-32.png')
 
-// Écran d'accueil iOS + maskable Android : fond plein, mark dans la zone sûre
+// Écran d’accueil iOS + maskable Android : fond plein, mark dans la zone sûre
 // (masque arrondi : les pointes diagonales ne doivent pas être rognées).
 await png(doc(place(markColor, SAFE), FOND), 180, 'apple-touch-icon.png')
 await png(doc(place(markColor, SAFE), FOND), 512, 'icon-maskable.png')
+
+// Icône de fichier de l’exe Windows (Explorateur, raccourci Menu Démarrer) :
+// ressource Win32 embarquée à la compilation par zra-tray/build.rs (winresource).
+await ico([16, 32, 48, 256], join('zra-tray', 'zra-tray.ico'))
 
 console.log('Terminé.')

@@ -108,6 +108,11 @@ anglais embarqué à la compilation (`zra-tray/i18n/en.json`), langue choisie pa
 
 ## Fichiers (`zra-tray/src/`)
 
+L'icône de fichier de l'exe Windows (Explorateur, raccourci Menu Démarrer)
+est une ressource Win32 embarquée à la compilation par `build.rs` (crate
+`winresource`, Windows uniquement) depuis `zra-tray.ico` — généré par
+`scripts/gen-icons.mjs`, distinct de l'icône tray posée au runtime.
+
 | Fichier | Rôle |
 |---|---|
 | `main.rs` | boucle d'événements `tao`, icône et menu `tray-icon`, verrou d'instance, presse-papiers |

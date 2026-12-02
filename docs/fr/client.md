@@ -214,6 +214,7 @@ décliné dans `icons/` depuis une source unique par
 | `badge.png` / `badge.svg` | badge de notification (barre de statut mobile), silhouette blanche |
 | `tray.png` | tray système (embarqué dans `zra-tray`) : variante sombre, couleur sur transparent |
 | `tray-light.png` | tray système : variante claire, couleur sur transparent |
+| `zra-tray.ico` (dans `zra-tray/`) | icône de fichier de l’exe Windows (Explorateur, raccourci Menu Démarrer), ressource Win32 embarquée par `build.rs` (`winresource`) |
 
 Couleurs gruvbox : neutre `#ebdbb2`, accent `#b8bb26` (sombre) / `#98971a`
 (clair). Le tray choisit sa variante selon le thème de la barre des tâches
