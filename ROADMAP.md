@@ -42,14 +42,11 @@ La recette `openThread` filtre le sidebar de Zed par le titre du thread et ouvre
 
 ### PWA — retouches
 
-- **Reconnexion à l’ouverture de la PWA** : à la réouverture, l'app se croit
-  déconnectée (le backoff est long car la coupure date de l'arrière-plan),
+- **Reconnexion à l’ouverture de la PWA** : à la réouverture, l’app se croit
+  déconnectée (le backoff est long car la coupure date de l’arrière-plan),
   affiche un callout « reconnexion en cours » trompeur et impose un
   rafraîchissement manuel. Reprendre proprement : reconnexion immédiate au
   retour au premier plan / focus, callout honnête, sans refresh manuel.
-- **Tap mobile sur un thread** : un clic léger sélectionne le thread (état
-  focused) sans l'ouvrir — viser la bascule sur `click`/tap franc plutôt que
-  sur le pointerdown, ou ouvrir au tap.
 
 ---
 
