@@ -18,14 +18,6 @@
 
 ---
 
-<div align="center">
-
-<img src="docs/assets/screenshots/machines.png" alt="Postes et projets" width="260" />
-<img src="docs/assets/screenshots/demo.gif" alt="Démo : un tour d’agent piloté depuis le téléphone" width="260" />
-<img src="docs/assets/screenshots/pr.png" alt="Tests et description de PR" width="260" />
-
-</div>
-
 ZRA observe et injecte directement dans le flux ACP entre Zed et l'agent — aucun adaptateur propriétaire par agent, aucun diff recalculé, relais **fail-open** qui ne bloque jamais Zed. Pour créer une session ou rouvrir un thread fermé, il pilote la fenêtre Zed au clavier.
 
 - **Fil en direct et historique** : messages, réflexions, appels d'outils, diffs, terminaux, plans, commandes `/` et mentions `@` — interface calquée sur le panneau agent de Zed (8 thèmes Zed, français/anglais).
@@ -33,6 +25,16 @@ ZRA observe et injecte directement dans le flux ACP entre Zed et l'agent — auc
 - **Tous les agents ACP de Zed** : Claude, Codex, Gemini, Qwen, Pi, OpenCode, Goose, Kimi… Les agents npx passent par le shim via leur entrée d'origine : tous leurs threads, anciens compris, sont pilotables.
 - **Multi-postes, en direct ou via relais** : bascule instantanée entre plusieurs machines, sur le Wi-Fi local, à travers un VPN ou via `zra-relay` (point d'entrée HTTPS unique sur un homelab).
 - **Garde éveillé et notifications** : empêche le poste de se mettre en veille pendant un tour d'agent (ou pour une durée choisie) ; son de fin de tour (« tu-dum » de Zed) et notifications Web Push.
+
+<br>
+    
+<div align="center">
+
+<img src="docs/assets/screenshots/machines.png" alt="Postes et projets" width="260" />
+<img src="docs/assets/screenshots/demo.gif" alt="Démo : un tour d’agent piloté depuis le téléphone" width="260" />
+<img src="docs/assets/screenshots/pr.png" alt="Tests et description de PR" width="260" />
+
+</div>
 
 ## Installation
 

@@ -18,14 +18,6 @@
 
 ---
 
-<div align="center">
-
-<img src="docs/assets/screenshots/machines.en.png" alt="Machines and projects" width="260" />
-<img src="docs/assets/screenshots/demo.en.gif" alt="Demo: an agent turn driven from the phone" width="260" />
-<img src="docs/assets/screenshots/pr.en.png" alt="Tests and PR description" width="260" />
-
-</div>
-
 ZRA observes and injects directly into the ACP stream between Zed and the agent — no per-agent proprietary adapter, no recomputed diffs, and a **fail-open** relay that never blocks Zed. To create a session or reopen a closed thread, it drives the Zed window with the keyboard.
 
 - **Live stream and history**: messages, thoughts, tool calls, diffs, terminals, plans, `/` commands and `@` mentions — UI modeled after Zed's agent panel (8 Zed themes, French/English).
@@ -33,6 +25,16 @@ ZRA observes and injects directly into the ACP stream between Zed and the agent 
 - **All Zed ACP agents**: Claude, Codex, Gemini, Qwen, Pi, OpenCode, Goose, Kimi… npx agents go through the shim via their original entry: all their threads, old ones included, are drivable.
 - **Multi-machine, direct or via relay**: instant switching between several machines over local Wi-Fi, through a VPN, or via `zra-relay` (a single HTTPS entry point on a homelab).
 - **Keep-awake and notifications**: prevents the machine from sleeping during an agent turn (or for a chosen duration); turn-end sound (Zed's "tu-dum") and Web Push notifications.
+
+<br>
+    
+<div align="center">
+
+<img src="docs/assets/screenshots/machines.en.png" alt="Machines and projects" width="260" />
+<img src="docs/assets/screenshots/demo.en.gif" alt="Demo: an agent turn driven from the phone" width="260" />
+<img src="docs/assets/screenshots/pr.en.png" alt="Tests and PR description" width="260" />
+
+</div>
 
 ## Installation
 
