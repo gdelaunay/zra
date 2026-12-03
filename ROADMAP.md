@@ -36,13 +36,6 @@ nu téléchargé depuis la release ne trouve pas `app/` et sort en erreur
 pour le grand public. Piste technique : stub auto-extracteur Rust (crate
 `zip` déjà au projet).
 
-### Titres de threads non uniques (réouverture)
-
-Deux threads au même titre ne sont pas distinguables au clavier (recette
-`openThread`, filtre du sidebar — `docs/fr/limitations.md`). Renommage,
-titre de repli et suffixe ` (n)` : traités. Reste la course de 2 s : deux
-threads nommés avant le poll suivant laissent passer deux titres identiques.
-
 ---
 
 ## Planifié
