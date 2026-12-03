@@ -157,15 +157,17 @@ to open a thread by identifier (`zed://agent` only opens the panel,
 **Decision: ZRA guarantees the title, for lack of better.** Sessions that
 neither the agent nor Zed names get a title from ZRA, taken from the first
 message and handed to Zed by the shim (`docs/en/acp.md`, "Titles without
-`session/set_title`"). Two cases remain, accepted:
+`session/set_title`"); a title already taken in the project gets a suffix
+(`coucou (2)`). Two cases remain, accepted:
 
 - **Threads older** than this rule, neither prompted nor replayed again: empty
   title, so all of them are filtered under "New Agent Thread". They are fixed
-  by the first message sent from the PWA.
-- **Two identical message openings** ("hi", "continue", or an agent that names
-  all its threads the same way): the filter stays ambiguous, another thread may
-  open and ZRA fails cleanly after 30 s, an agent launched for nothing. Renaming
-  either one (PWA or Zed) lifts the ambiguity.
+  by the first message sent from the PWA — with the suffix when a namesake
+  already exists.
+- **Race**: two threads named within the same poll window (2 s) do not see each
+  other yet; the second one escapes deduplication. The filter then stays
+  ambiguous, another thread may open and ZRA fails cleanly after 30 s, an agent
+  launched for nothing. Renaming either one (PWA or Zed) lifts the ambiguity.
 
 The focus toggle, however, is avoided (`FocusCenterPane`, `openThread` recipe).
 

@@ -157,16 +157,17 @@ n'ouvre que le panneau, `parse_agent_url`).
 
 **Décision : ZRA garantit le titre, faute de mieux.** Les sessions que ni
 l'agent ni Zed ne nomment reçoivent un titre de ZRA, tiré du premier message et
-donné à Zed par le shim (`docs/fr/acp.md`, « Titres sans `session/set_title` »).
-Restent deux cas, acceptés :
+donné à Zed par le shim (`docs/fr/acp.md`, « Titres sans `session/set_title` ») ;
+un titre déjà pris dans le projet reçoit un suffixe (`coucou (2)`). Restent deux
+cas, acceptés :
 
 - **Threads antérieurs** à cette règle, ni relancés ni rejoués : titre vide,
   donc tous filtrés sous « New Agent Thread ». Ils se réparent au premier
-  message envoyé depuis la PWA.
-- **Deux débuts de message identiques** (« coucou », « continue », ou agent qui
-  nomme tous ses threads pareil) : le filtre reste ambigu, un autre thread peut
-  s'ouvrir et ZRA échoue proprement après 30 s, un agent lancé pour rien.
-  Renommer l'un des deux (PWA ou Zed) lève l'ambiguïté.
+  message envoyé depuis la PWA — avec le suffixe s'il y a déjà un homonyme.
+- **Course** : deux threads nommés dans la même fenêtre de poll (2 s) ne se
+  voient pas encore ; le second échappe au dédoublonnage. Le filtre reste alors
+  ambigu, un autre thread peut s'ouvrir et ZRA échoue proprement après 30 s, un
+  agent lancé pour rien. Renommer l'un des deux (PWA ou Zed) lève l'ambiguïté.
 
 La bascule du focus, elle, est évitée (`FocusCenterPane`, recette `openThread`).
 

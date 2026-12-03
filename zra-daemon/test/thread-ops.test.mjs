@@ -330,3 +330,83 @@ test('titre de repli : le minuteur d’un tour en cours n’injecte pas', async 
   ops.noteStatesChange(A)
   assert.deepEqual(calls, ['set_title_local'], 'une seule tentative par session')
 })
+
+// ---------------------------------------------------------------------------
+// Titres uniques dans le projet : le titre est la clé du sidebar (limitations)
+// ---------------------------------------------------------------------------
+
+/** Index minimal : deux threads du même projet, un troisième ailleurs. */
+function indexOf(rows) {
+  const byId = new Map(rows.map((r) => [r.threadId, r]))
+  return {
+    rows,
+    threads: rows,
+    get: (id) => byId.get(id) ?? null,
+    rawOf: (sessionId) => {
+      const row = rows.find((r) => r.sessionId === sessionId)
+      return row ? { title: row.rawTitle ?? '', override: row.override ?? null } : null
+    },
+    refresh: () => {},
+  }
+}
+
+const PROJET = ['C:\p']
+const AUTRE = ['C:\q']
+
+test('titre unique : suffixe quand un homonyme existe dans le projet, pas ailleurs', async (t) => {
+  const ops = new ThreadOps({ file: tempFile(t) })
+  const shims = new ShimRegistry()
+  shims.register({ shimId: 's1', agentId: 'pi-acp', capabilities: {}, sessions: [SESS_A, SESS_B] })
+  const calls = []
+  const index = indexOf([
+    { threadId: A, sessionId: SESS_A, agentId: 'pi-acp', title: 'coucou', folderPaths: PROJET },
+    { threadId: B, sessionId: SESS_B, agentId: 'pi-acp', title: '', folderPaths: PROJET },
+    { threadId: 'c', sessionId: 'sess-c', agentId: 'pi-acp', title: 'coucou', folderPaths: AUTRE },
+  ])
+  const host = { command: async (sessionId, cmd, payload) => { calls.push({ cmd, title: payload.title }); return { title: payload.title } } }
+  ops.bind({ threads: index, shims, host, loader: null, states: { get: () => ({ turn: 'idle' }) } })
+
+  assert.equal(ops.uniqueTitle(index.get(B), 'coucou'), 'coucou (2)', 'même projet : sufixé')
+  assert.equal(ops.uniqueTitle(index.get(B), 'autre chose'), 'autre chose')
+
+  // L'agent nomme le thread B comme le A : Zed reçoit le titre suffixé.
+  ops.noteAgentTitle({ threadId: B, update: { sessionUpdate: 'session_info_update', title: 'coucou' } })
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(calls, [{ cmd: 'set_title_local', title: 'coucou (2)' }])
+  assert.equal(ops.renames.get(SESS_B), 'coucou (2)')
+
+  // Rejoué tel quel (publication au chargement) : rien de neuf à écrire.
+  index.rawOf = (sessionId) => (sessionId === SESS_B ? { title: 'coucou (2)', override: null } : { title: 'coucou', override: null })
+  ops.noteAgentTitle({ threadId: B, update: { sessionUpdate: 'session_info_update', title: 'coucou' } })
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(calls.length, 1)
+
+  // Un titre choisi dans Zed prime : on n'y touche pas.
+  const renamed = indexOf([
+    { threadId: A, sessionId: SESS_A, agentId: 'pi-acp', title: 'coucou', folderPaths: PROJET },
+    { threadId: B, sessionId: SESS_B, agentId: 'pi-acp', title: 'coucou', folderPaths: PROJET, titleOverridden: true },
+  ])
+  ops.bind({ threads: renamed, shims, host, loader: null, states: { get: () => ({ turn: 'idle' }) } })
+  ops.noteAgentTitle({ threadId: B, update: { sessionUpdate: 'session_info_update', title: 'coucou' } })
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(calls.length, 1)
+})
+
+test('titre de repli : le suffixe s’applique aussi à l’injection', async (t) => {
+  const ops = new ThreadOps({ file: tempFile(t) })
+  const shims = new ShimRegistry()
+  shims.register({ shimId: 's1', agentId: 'opencode', capabilities: {}, sessions: [SESS_A, SESS_B] })
+  const calls = []
+  const index = indexOf([
+    { threadId: A, sessionId: SESS_A, agentId: 'opencode', title: 'coucou', folderPaths: PROJET },
+    { threadId: B, sessionId: SESS_B, agentId: 'opencode', title: '', folderPaths: PROJET },
+  ])
+  const host = { command: async (sessionId, cmd, payload) => { calls.push(payload.title); return { title: payload.title } } }
+  ops.bind({ threads: index, shims, host, loader: null, states: { get: () => ({ turn: 'idle' }) } })
+
+  ops.armTitle(index.get(B), 'coucou')
+  ops.titleWatch.get(SESS_B).since -= 120_000
+  ops.noteStatesChange(B)
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(calls, ['coucou (2)'])
+})

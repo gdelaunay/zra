@@ -43,12 +43,12 @@ le premier résultat : deux threads au même titre ne sont pas distinguables
 (`docs/fr/limitations.md`).
 
 Fait : renommage de tout agent depuis la PWA (repli `session_info_update`
-synthétique quand `session/set_title` manque — `docs/fr/acp.md`) et titre de
-repli pour les sessions que ni l'agent ni Zed ne nomment.
+synthétique quand `session/set_title` manque — `docs/fr/acp.md`), titre de
+repli pour les sessions que ni l'agent ni Zed ne nomment, et suffixe ` (2)` sur
+un titre déjà pris dans le projet — d'où qu'il vienne.
 
-Reste : deux débuts de message identiques (« coucou ») donnent deux titres
-identiques. À trancher si ça gêne en pratique : suffixe de désambiguïsation
-dans le titre, ou alerte à l'ouverture quand le titre est déjà pris.
+Reste : la course de 2 s (deux threads nommés avant le poll suivant), qui laisse
+passer deux titres identiques.
 
 ---
 

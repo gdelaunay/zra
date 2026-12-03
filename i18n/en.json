@@ -451,6 +451,8 @@
   "Thread {0} supprimé (session {1}).": "Thread {0} deleted (session {1}).",
   "Thread {0} nommé par ZRA : « {1} ».": "Thread {0} named by ZRA: \"{1}\".",
   "Titre non donné à Zed pour {0} : {1}": "Title not given to Zed for {0}: {1}",
+  "Titre déjà pris dans ce projet : « {0} » pour {1}.": "Title already taken in this project: \"{0}\" for {1}.",
+  "Titre non dédoublonné pour {0} : {1}": "Title not deduplicated for {0}: {1}",
   "Base introuvable : {0}": "Database not found: {0}",
   "Schéma sidebar_threads inattendu — colonnes manquantes : {0}. Une mise à jour de Zed a probablement changé la table. Dégradation en « live seul ».": "Unexpected sidebar_threads schema — missing columns: {0}. A Zed update probably changed the table. Degrading to \"live only\".",
   "Ouverture impossible : {0}": "Cannot open: {0}",

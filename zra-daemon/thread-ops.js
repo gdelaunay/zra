@@ -28,6 +28,7 @@ import { dirname } from 'node:path'
 
 import { logger } from './log.js'
 import { tr } from './i18n.js'
+import { projectKey } from './threads-index.js'
 
 const log = logger('threads')
 
@@ -292,13 +293,14 @@ export class ThreadOps extends EventEmitter {
     }
   }
 
-  /** L'agent a publié un titre : son travail, on s'efface. */
+  /** L'agent a publié un titre : son travail, on s'efface — sauf homonyme. */
   noteAgentTitle(event) {
     const update = event?.update
     if (update?.sessionUpdate !== 'session_info_update') return
     if (typeof update.title !== 'string' || !update.title.trim()) return
     const sessionId = this.sessionByThread(event.threadId)
     if (sessionId) this.cancelTitle(sessionId)
+    this.dedupeTitle(event.threadId, update.title.trim())
   }
 
   async flushTitle(sessionId) {
@@ -312,10 +314,12 @@ export class ThreadOps extends EventEmitter {
     this.cancelTitle(sessionId)
     if (this.titleDone.has(sessionId) || this.titleOf(sessionId)) return
     if (!this.shims?.hasSession?.(sessionId)) return
+    const thread = this.threads?.get?.(entry.threadId)
+    const title = thread ? (this.uniqueTitle(thread, entry.title) ?? entry.title) : entry.title
     this.titleDone.add(sessionId)
     try {
-      const result = await this.host.command(sessionId, 'set_title_local', { title: entry.title })
-      const stored = typeof result?.title === 'string' && result.title.trim() ? result.title : entry.title
+      const result = await this.host.command(sessionId, 'set_title_local', { title })
+      const stored = typeof result?.title === 'string' && result.title.trim() ? result.title : title
       this.renames.set(sessionId, stored)
       this.save()
       this.threads.refresh({ force: true })
@@ -323,6 +327,54 @@ export class ThreadOps extends EventEmitter {
     } catch (err) {
       log.info(tr`Titre non donné à Zed pour ${entry.threadId} : ${err.message}`)
     }
+  }
+
+  /**
+   * Deux threads d'un même projet au même titre sont indistinguables au
+   * clavier (`docs/fr/limitations.md`) : le titre publié par l'agent reçoit un
+   * suffixe dans Zed. Un renommage fait par l'utilisateur, lui, prime : on n'y
+   * touche pas.
+   */
+  async dedupeTitle(threadId, title) {
+    const thread = this.threads?.get?.(threadId)
+    if (!thread?.sessionId || thread.titleOverridden) return
+    if (!this.shims?.hasSession?.(thread.sessionId)) return
+    const unique = this.uniqueTitle(thread, title)
+    if (unique === title) return
+    if (this.titleOf(thread.sessionId) === unique) return
+    try {
+      const result = await this.host.command(thread.sessionId, 'set_title_local', { title: unique })
+      const stored = typeof result?.title === 'string' && result.title.trim() ? result.title : unique
+      this.renames.set(thread.sessionId, stored)
+      this.save()
+      this.threads.refresh({ force: true })
+      log.info(tr`Titre déjà pris dans ce projet : « ${stored} » pour ${threadId}.`)
+    } catch (err) {
+      log.info(tr`Titre non dédoublonné pour ${threadId} : ${err.message}`)
+    }
+  }
+
+  /** Titres déjà pris dans le projet du thread, hors lui-même (`''` ignoré). */
+  takenTitles(thread) {
+    const key = projectKey(thread.folderPaths ?? [])
+    const taken = new Set()
+    for (const other of this.threads?.threads ?? []) {
+      if (other.threadId === thread.threadId) continue
+      if (projectKey(other.folderPaths ?? []) !== key) continue
+      if (other.title) taken.add(other.title.toLowerCase())
+    }
+    return taken
+  }
+
+  /** @returns {string} le titre, suffixé ` (2)`, ` (3)`… s'il est déjà pris */
+  uniqueTitle(thread, title) {
+    const taken = this.takenTitles(thread)
+    if (!taken.has(title.toLowerCase())) return title
+    for (let n = 2; n < 100; n++) {
+      const candidate = `${title} (${n})`
+      if (!taken.has(candidate.toLowerCase())) return candidate
+    }
+    return title
   }
 
   /** @returns {string} titre de la base de Zed, `''` si la session n'en a pas */
