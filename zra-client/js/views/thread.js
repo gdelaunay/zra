@@ -310,7 +310,7 @@ export function ThreadView({ key, navigate }) {
       case 'tool': return 120
       case 'permission': return 260
       case 'elicitation': return 320
-      case 'plan': return 0
+      case 'plan': return 44
       case 'notice': return 44
       case 'compaction': return 48
       default: return 180

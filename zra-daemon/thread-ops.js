@@ -278,8 +278,8 @@ export class ThreadOps extends EventEmitter {
     if (!this.titleWatch.size) return
     for (const [sessionId, entry] of [...this.titleWatch]) {
       if (entry.threadId !== threadId) continue
-      if (this.titleOf(sessionId)) return this.cancelTitle(sessionId)
-      if (!this.shims?.hasSession?.(sessionId)) return this.cancelTitle(sessionId)
+      if (this.titleOf(sessionId)) { this.cancelTitle(sessionId); continue }
+      if (!this.shims?.hasSession?.(sessionId)) { this.cancelTitle(sessionId); continue }
       const busy = this.states?.get?.(threadId)?.turn === 'busy'
       const left = entry.since + TITLE_GRACE_MS - Date.now()
       if (busy || left > 0) {
@@ -316,9 +316,10 @@ export class ThreadOps extends EventEmitter {
     if (!this.shims?.hasSession?.(sessionId)) return
     const thread = this.threads?.get?.(entry.threadId)
     const title = thread ? (this.uniqueTitle(thread, entry.title) ?? entry.title) : entry.title
-    this.titleDone.add(sessionId)
     try {
       const result = await this.host.command(sessionId, 'set_title_local', { title })
+      // Un échec transitoire reste retentable : marqué seulement au succès.
+      this.titleDone.add(sessionId)
       const stored = typeof result?.title === 'string' && result.title.trim() ? result.title : title
       this.renames.set(sessionId, stored)
       this.save()

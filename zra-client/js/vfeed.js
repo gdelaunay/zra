@@ -165,6 +165,10 @@ export function createFeed({ container, scroller, render, estimate = () => 140, 
     setAll(entries) {
       slots.length = 0
       byId.clear()
+      // Les entrées reparties (objets neufs d'un re-render) n'ont plus de slot :
+      // leurs hauteurs mesurées ne serviraient plus qu'à les garder en vie.
+      const alive = new Set(entries)
+      for (const k of hCache.keys()) if (!alive.has(k)) hCache.delete(k)
       for (const entry of entries) {
         const slot = { entry, node: null, h: est(entry) }
         slots.push(slot)
@@ -213,6 +217,13 @@ export function createFeed({ container, scroller, render, estimate = () => 140, 
       if (!slot?.node) return
       slot.node.replaceWith(node)
       slot.node = node
+      // La hauteur peut avoir changé (permission arrivant dans un tool call…) :
+      // la mesure est refaite, l'estimation ne survivrait pas au prochain apply.
+      hCache.delete(slot.entry)
+      const real = measure(node)
+      if (real) { slot.h = real; hCache.set(slot.entry, real) } else slot.h = estimate(slot.entry)
+      sig = null
+      relayout()
     },
     /** Relayout immédiat (tests, sauts programmatiques). */
     sync: apply,
