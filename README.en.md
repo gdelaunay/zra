@@ -25,8 +25,6 @@ ZRA observes and injects directly into the ACP stream between Zed and the agent 
 - **All Zed ACP agents**: Claude, Codex, Gemini, Qwen, Pi, OpenCode, Goose, Kimi… npx agents go through the shim via their original entry: all their threads, old ones included, are drivable.
 - **Multi-machine, direct or via relay**: instant switching between several machines over local Wi-Fi, through a VPN, or via `zra-relay` (a single HTTPS entry point on a homelab).
 - **Keep-awake and notifications**: prevents the machine from sleeping during an agent turn (or for a chosen duration); turn-end sound (Zed's "tu-dum") and Web Push notifications.
-
-<br>
     
 <div align="center">
 

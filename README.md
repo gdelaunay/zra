@@ -25,8 +25,6 @@ ZRA observe et injecte directement dans le flux ACP entre Zed et l'agent — auc
 - **Tous les agents ACP de Zed** : Claude, Codex, Gemini, Qwen, Pi, OpenCode, Goose, Kimi… Les agents npx passent par le shim via leur entrée d'origine : tous leurs threads, anciens compris, sont pilotables.
 - **Multi-postes, en direct ou via relais** : bascule instantanée entre plusieurs machines, sur le Wi-Fi local, à travers un VPN ou via `zra-relay` (point d'entrée HTTPS unique sur un homelab).
 - **Garde éveillé et notifications** : empêche le poste de se mettre en veille pendant un tour d'agent (ou pour une durée choisie) ; son de fin de tour (« tu-dum » de Zed) et notifications Web Push.
-
-<br>
     
 <div align="center">
 
