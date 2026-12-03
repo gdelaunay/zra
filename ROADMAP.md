@@ -38,17 +38,10 @@ pour le grand public. Piste technique : stub auto-extracteur Rust (crate
 
 ### Titres de threads non uniques (réouverture)
 
-La recette `openThread` filtre le sidebar de Zed par le titre du thread et ouvre
-le premier résultat : deux threads au même titre ne sont pas distinguables
-(`docs/fr/limitations.md`).
-
-Fait : renommage de tout agent depuis la PWA (repli `session_info_update`
-synthétique quand `session/set_title` manque — `docs/fr/acp.md`), titre de
-repli pour les sessions que ni l'agent ni Zed ne nomment, et suffixe ` (2)` sur
-un titre déjà pris dans le projet — d'où qu'il vienne.
-
-Reste : la course de 2 s (deux threads nommés avant le poll suivant), qui laisse
-passer deux titres identiques.
+Deux threads au même titre ne sont pas distinguables au clavier (recette
+`openThread`, filtre du sidebar — `docs/fr/limitations.md`). Renommage,
+titre de repli et suffixe ` (n)` : traités. Reste la course de 2 s : deux
+threads nommés avant le poll suivant laissent passer deux titres identiques.
 
 ---
 
