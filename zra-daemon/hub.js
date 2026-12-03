@@ -369,7 +369,11 @@ export class Hub {
 
     await this.inject(conn, msg.threadId, async () => {
       const blocks = await this.promptBlocks(thread, text)
-      return this.backend.send(msg.threadId, text, mode, { blocks })
+      const result = await this.backend.send(msg.threadId, text, mode, { blocks })
+      // Tous les agents ne nomment pas leur session : titre de repli, armé ici
+      // et injecté après le tour, si la base de Zed est restée vide (`thread-ops.js`).
+      this.ops?.armTitle?.(thread, blocks ?? text)
+      return result
     }, { prompt: text })
   }
 
@@ -819,9 +823,11 @@ export class Hub {
     return this.threads.threads.map((t) => {
       const out = { ...t }
       // Capacités connues seulement : absent = inconnu, la PWA tente et découvre.
+      // Le repli (`set_title_local`) vaut pour tout agent dont la session est
+      // ouverte dans Zed : le bouton reste donc offert (`thread-ops.js`).
       const caps = this.ops?.capsFor(t)
       if (caps) {
-        out.canRename = caps.title
+        out.canRename = caps.title || Boolean(t.sessionId && this.shims.hasSession(t.sessionId))
         out.canDelete = caps.delete
       }
       const a = this.activity.get(t.threadId)

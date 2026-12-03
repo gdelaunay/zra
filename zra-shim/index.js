@@ -181,6 +181,8 @@ export async function runCommand(bridge, msg) {
       return bridge.cancelQueued(msg.sessionId, msg.queueId)
     case 'set_title':
       return bridge.setTitle(msg.sessionId, msg.title)
+    case 'set_title_local':
+      return bridge.showTitle(msg.sessionId, msg.title)
     case 'delete_session':
       return bridge.deleteSession(msg.sessionId)
     default:

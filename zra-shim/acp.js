@@ -731,6 +731,29 @@ export class AcpBridge extends EventEmitter {
   }
 
   /**
+   * Titre affiché par Zed, sans passer par l'agent (repli quand il ne sait pas
+   * `session/set_title` — docs/fr/acp.md). Le shim parle à la place de l'agent
+   * sur la connexion que Zed tient : Zed persiste le titre comme celui de
+   * l'agent (`session_info_update`), d'où la marque `synthetic`. Le titre ne
+   * vit que dans la base de Zed ; une publication ultérieure de l'agent le
+   * remplace, et rien ne permet de l'injecter sans Zed.
+   */
+  showTitle(sessionId, title) {
+    const clean = String(title ?? '').trim()
+    if (!clean) throw new ShimError('inject_failed', tr`Titre vide.`)
+    this.requireSession(sessionId)
+    if (typeof this.toZed !== 'function') {
+      throw new ShimError('inject_failed', tr`Zed ne tient pas cette session : titre non transmis.`)
+    }
+    this.mirrorToZed(sessionId, {
+      sessionUpdate: 'session_info_update',
+      title: clean,
+      _meta: { zra: { synthetic: true } },
+    })
+    return { title: clean }
+  }
+
+  /**
    * Supprime la session côté agent (`session/delete`, unstable). Un tour en
    * cours est coupé d'abord : l'agent ne doit pas garder une requête en vol
    * sur une session qui n'existe plus. Zed, lui, garde son entrée jusqu'au

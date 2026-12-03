@@ -301,11 +301,13 @@ auquel cas le dossier créé reste).
 ```ts
 { type: 'rename_thread', threadId: string, title: string }
 ```
-Renomme le thread par ACP (`session/set_title`, unstable — `docs/fr/acp.md`).
-Thread vivant : le shim émet la requête ; thread fermé : client jetable, sans
-rouvrir Zed. Réponse : `threads` à jour — le titre rendu par l'agent (normalisé)
+Renomme le thread (`docs/fr/acp.md`). `session/set_title` d'abord : thread
+vivant, le shim émet la requête ; thread fermé, client jetable, sans rouvrir
+Zed. Agent sans la capacité (ou qui refuse) et thread ouvert dans Zed : repli,
+le shim donne le titre à Zed directement (`session_info_update` synthétique) —
+la base de Zed le porte, l'agent l'ignore. Réponse : `threads` à jour, le titre
 y est superposé en attendant que l'index de Zed rattrape. Titre vide ⇒ ignoré ;
-agent sans la capacité ⇒ `error` `capability_missing`.
+thread fermé que l'agent ne sait pas nommer ⇒ `error` `capability_missing`.
 
 ### `delete_thread`
 ```ts
@@ -414,7 +416,7 @@ type ThreadSummary = {
   waiting?: boolean         // une permission ou une question attend une réponse
   state: 'live' | 'closed' | 'unknown'
   projectOpen?: boolean | null // projet du thread ouvert dans une fenêtre Zed ; null : inconnu
-  canRename?: boolean       // l'agent sait `session/set_title` ; absent : inconnu, la PWA tente et découvre
+  canRename?: boolean       // l'agent sait `session/set_title`, ou son thread est ouvert dans Zed (repli) ; absent : inconnu, la PWA tente et découvre
   canDelete?: boolean       // l'agent sait `session/delete` ; même règle
 }
 ```
@@ -663,7 +665,7 @@ attendus par la PWA (les autres passent aussi) :
 | `new_thread_failed` | Zed n'a pas ouvert de session | callout « Échec du lancement » sur l'écran de création (`#/new/<poste>`) : Réessayer, copier, fermer |
 | `new_project_failed` | dossier de projet non créé ou non ouvert | message affiché dans la modale « nouveau projet » |
 | `not_zra_thread` | thread fermé d'un agent sans entrée ZRA : Zed le rouvrirait sans shim | toast, lecture seule |
-| `capability_missing` | l'agent ne supporte pas la méthode ACP demandée (`session/set_title`, `session/delete`) | toast ; le bouton est masqué quand la capacité est connue |
+| `capability_missing` | l'agent ne supporte pas la méthode ACP demandée (`session/delete` ; `session/set_title` a un repli quand le thread est ouvert dans Zed, seul le renommage d'un thread fermé échoue) | toast ; le bouton est masqué quand la capacité est connue |
 | `prompt_refused` | l'agent a refusé le prompt injecté (mode `auto`, avant le repli clavier) | toast |
 | `zed_control_failed` | le pilotage de Zed (CLI, clavier) a échoué ou expiré | toast |
 | `internal_error` | erreur inattendue du daemon sur ce message | toast |

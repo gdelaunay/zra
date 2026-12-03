@@ -147,20 +147,27 @@ lock and banner in the PWA).
 
 ## Reopening a thread with a non-unique title
 
-The `openThread` recipe filters Zed's sidebar by the thread title then opens
-the first result. The filter is fuzzy (`fuzzy_match_positions`) and `enter`
-opens the first thread in the window's group order
-(`crates/sidebar/src/sidebar.rs`, `rebuild_contents`, `select_first_entry`).
-When several threads share the same title — the case of agents that do not
-name their threads, all at the default title "New Agent Thread" — the right
-thread cannot be distinguished: another one may open. ZRA waits for the target
-session and fails cleanly after 30 s, but an agent was launched for nothing.
-Zed 1.28.1 offers no action or URL to open a thread by identifier
-(`zed://agent` only opens the panel, `parse_agent_url`).
-→ No automatic workaround in Zed 1.28.1. In practice, renaming the thread gives
-it a unique title and lifts the filter ambiguity (for agents that support
-`session/set_title`, see `docs/en/acp.md`). The focus toggle, however, is
-avoided (`FocusCenterPane`, `openThread` recipe).
+The title is the only key a thread has inside Zed: the `openThread` recipe
+filters the sidebar by that title and opens the first result (fuzzy filter
+`fuzzy_match_positions`, window group order — `crates/sidebar/src/sidebar.rs`,
+`rebuild_contents`, `select_first_entry`). Zed 1.28.1 offers no action or URL
+to open a thread by identifier (`zed://agent` only opens the panel,
+`parse_agent_url`).
+
+**Decision: ZRA guarantees the title, for lack of better.** Sessions that
+neither the agent nor Zed names get a title from ZRA, taken from the first
+message and handed to Zed by the shim (`docs/en/acp.md`, "Titles without
+`session/set_title`"). Two cases remain, accepted:
+
+- **Threads older** than this rule, neither prompted nor replayed again: empty
+  title, so all of them are filtered under "New Agent Thread". They are fixed
+  by the first message sent from the PWA.
+- **Two identical message openings** ("hi", "continue", or an agent that names
+  all its threads the same way): the filter stays ambiguous, another thread may
+  open and ZRA fails cleanly after 30 s, an agent launched for nothing. Renaming
+  either one (PWA or Zed) lifts the ambiguity.
+
+The focus toggle, however, is avoided (`FocusCenterPane`, `openThread` recipe).
 
 ## Mobile background tab freeze (OS)
 

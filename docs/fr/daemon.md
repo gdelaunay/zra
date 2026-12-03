@@ -124,7 +124,7 @@ mobile en est averti par un `zra/notice` explicite.
 | `shim-link.js` | canal `/shim` : événements entrants, commandes sortantes |
 | `session-loader.js` | relecture d'un thread fermé, cache TTL 10 min ; opérations ACP uniques (`session/set_title`, `session/delete`) sur le même principe |
 | `acp-client.js` | client ACP minimal et jetable, pour cette relecture et ces opérations ; annonce les capacités de Zed |
-| `thread-ops.js` | renommer/supprimer par ACP : tombstones, titres superposés, capacités par agent, persistés |
+| `thread-ops.js` | renommer/supprimer par ACP (repli du titre vers Zed), titre de repli des sessions sans nom, tombstones, titres superposés, capacités par agent, persistés |
 | `push.js` | Web Push sans dépendance : VAPID (ES256), chiffrement aes128gcm, abonnements |
 | `keep-awake.js` | garde éveillé : helper résident (`keep-awake.ps1` / `systemd-inhibit`), tour busy ou bascule à TTL, état persisté ; sa mort relâche l'inhibition |
 | `shell-env.js` | environnement du projet relevé comme Zed (shell de connexion, direnv), pour cette relecture |
