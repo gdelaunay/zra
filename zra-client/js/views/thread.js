@@ -601,6 +601,7 @@ export function ThreadView({ key, navigate }) {
     let spec = null
     let notice = null
     if (m.status === 'locked') spec = { severity: 'error', title: tr`Appairage requis`, desc: tr`${m.label} doit être appairé depuis la liste des threads.` }
+    else if (m.status === 'connecting') spec = { severity: 'info', title: tr`Reconnexion à ${m.label}…`, spinner: true }
     else if (m.status !== 'online') spec = { severity: 'error', title: tr`${m.label} hors ligne`, desc: m.error || tr`Reconnexion automatique.` }
     else if (reopening !== null) spec = { severity: 'info', title: tr`Zed rouvre le thread…`, spinner: true }
     else if (st.agentError) spec = agentErrorSpec(st.agentError)

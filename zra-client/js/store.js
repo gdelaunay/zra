@@ -109,6 +109,10 @@ function wire(machine) {
       resync(machine)
     } else if (status === 'offline') {
       machine.error = machine.link.lastError
+    } else {
+      // `connecting` : une tentative est en cours — l'erreur décrivait la
+      // connexion d'avant, la montrer serait un mensonge d'état.
+      machine.error = null
     }
     emit('machines')
   })
@@ -850,9 +854,11 @@ export function setKeepAwake(machineId, mode) {
 }
 
 export function refreshAll() {
+  // Wake avec reset : retour au premier plan ou réseau revenu — le contexte
+  // réseau est neuf, le backoff hérité de l'arrière-plan est un faux ami.
   for (const m of state.machines.values()) {
     if (m.status === 'online') m.link.send({ type: 'list_threads' })
-    else if (m.status !== 'locked') m.link.wake?.()
+    else if (m.status !== 'locked') m.link.wake?.(true)
   }
 }
 
