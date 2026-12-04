@@ -47,6 +47,10 @@ pour le grand public. Piste technique : stub auto-extracteur Rust (crate
 
 La recette `openThread` filtre le sidebar de Zed par le titre du thread et ouvre le premier résultat : quand plusieurs threads partagent le même titre par défaut (« New Agent Thread », agents qui ne nomment pas leurs threads), un autre peut s'ouvrir (`docs/fr/limitations.md`). À étudier : comment s'assurer que chaque thread ait un titre unique (renommage ACP, suffixe ou autre piste) même pour les agents qui ne supportent pas `session/set_title`.
 
+### Nouveau thread : avertissement « Session ouverte dans… » erroné
+
+Vu en 0.6.0 : thread créé depuis la PWA sur le projet `domofrance\Mailbot_Domofrance`. Côté Zed, le thread est bien créé dans ce projet (encore en « loading »), mais la PWA affiche le callout `zra/notice` « Session ouverte dans …\pp-toolkit, pas dans …\domofrance\Mailbot_Domofrance ». Le `cwd` vient de la session neuve vue par le shim (`ZedControl.newThread`, `zra-daemon/zed/control.js`) ; piste à vérifier : la ligne brouillon (sans `session_id`) est rattachée à la **dernière session neuve** de l'agent, qui peut être une autre session (pp-toolkit) que celle du thread encore en chargement — auquel cas le rattachement lui-même serait faux, pas seulement l'avertissement. Contexte : la commande de création a mis du temps à arriver dans Zed. L'attente (30 s, `zedControl.timeoutMs`) prend la première session neuve de l'agent, sans regarder son dossier : plus Zed tarde, plus une autre session a le temps de passer devant. Piste de correction : n'accepter qu'une session neuve dont le `cwd` correspond au projet demandé.
+
 ---
 
 ## Planifié
