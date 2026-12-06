@@ -193,7 +193,6 @@ pub fn run(paths: &Paths) -> TrayConfig {
                 // corrects dès le départ) ; raccourci et clé d'applications
                 // sont posés ici. Layout dépôt : contributeur, rien de tout ça.
                 let installed_here = update::is_app_layout(paths) && install::is_installed();
-                let work_paths = paths.clone();
                 let install_target = if installed_here { install::target() } else { None };
                 // Orchestration (poste) : câblage Zed, autostart, XWayland — les
                 // scripts Node en non interactif, la page a collecté les choix.
@@ -205,14 +204,14 @@ pub fn run(paths: &Paths) -> TrayConfig {
                             args.push("--agent".to_string());
                             args.push(a.clone());
                         }
-                        steps.push(orchestrate::run_script(&work_paths, &cfg.node, &tr!("Agents Zed"), "setup.mjs", &args));
+                        steps.push(orchestrate::run_script(paths, &cfg.node, &tr!("Agents Zed"), "setup.mjs", &args));
                     }
                     if payload.autostart {
-                        steps.push(orchestrate::run_script(&work_paths, &cfg.node, &tr!("Démarrage automatique"), "service.mjs",
+                        steps.push(orchestrate::run_script(paths, &cfg.node, &tr!("Démarrage automatique"), "service.mjs",
                             &["install".to_string(), "--apply".to_string()]));
                     }
                     if payload.xwayland {
-                        steps.push(orchestrate::run_script(&work_paths, &cfg.node, &tr!("Zed sous XWayland"), "setup.mjs",
+                        steps.push(orchestrate::run_script(paths, &cfg.node, &tr!("Zed sous XWayland"), "setup.mjs",
                             &["xwayland".to_string(), "--apply".to_string()]));
                     }
                     // TLS du daemon : écrit dans zra.config.json (HTTPS) ou retiré
@@ -221,10 +220,10 @@ pub fn run(paths: &Paths) -> TrayConfig {
                         (Some(cert), Some(key)) => vec!["tls".to_string(), "--cert".to_string(), cert.clone(), "--key".to_string(), key.clone(), "--apply".to_string()],
                         _ => vec!["tls".to_string(), "--apply".to_string()],
                     };
-                    steps.push(orchestrate::run_script(&work_paths, &cfg.node, &tr!("TLS du daemon"), "setup.mjs", &tls_args));
+                    steps.push(orchestrate::run_script(paths, &cfg.node, &tr!("TLS du daemon"), "setup.mjs", &tls_args));
                 }
                 if let Some(t) = &install_target {
-                    steps.extend(install::shortcuts(t, crate::console::app_version(&work_paths)));
+                    steps.extend(install::shortcuts(t, crate::console::app_version(paths)));
                 }
                 let body = serde_json::json!({
                     "ok": true,
