@@ -294,6 +294,7 @@
   "archive incomplète (exe ou app/ manquant)": "incomplete archive (exe or app/ missing)",
   "ouverture du zip : {0}": "opening the zip: {0}",
   "zip illisible : {0}": "unreadable zip: {0}",
+  "permissions de {0} : {1}": "permissions of {0}: {1}",
   "renommage de l'exe : {0}": "renaming the exe: {0}",
   "copie du nouvel exe : {0}": "copying the new exe: {0}",
   "script de relance : {0}": "relaunch script: {0}",
