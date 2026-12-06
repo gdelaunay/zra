@@ -1,6 +1,6 @@
 # ZRA — roadmap
 
-Version actuelle : **0.6.0**. Un numéro mineur par jalon (0.4, 0.5…) ; entre deux
+Version actuelle : **0.7.0**. Un numéro mineur par jalon (0.4, 0.5…) ; entre deux
 jalons, un numéro de correctif (0.5.1…) pour un lot retenu — corrections comme
 petites fonctions — quand ce lot est fini. L'historique est dans `CHANGELOG.md`.
 
@@ -19,7 +19,7 @@ taggé** : une ou deux phrases de description du jalon + « See CHANGELOG.md »
 - **0.5.3 — tous les threads par le shim** (fait — entrée d'origine shimée par preload node, threads anciens compris ; voir `CHANGELOG.md`) ;
 - **0.5.4 — relais HTTPS** (fait — la PWA servie avec un relais, plus de proxy par poste ; voir `CHANGELOG.md`) ;
 - **0.6 — `zra-tray`** (fait — tray natif deux modes, distribution binaire, tests réels sur les quatre plateformes ; voir `CHANGELOG.md`) ;
-- **0.6.1** : occasion du test update de bout en bout.
+- **0.7 — exe standalone** (fait — un seul asset par plateforme, fin du mode portable, re-run = upgrade ; update 0.6.0 → 0.7.0 validée en réel, zip de compat rattaché ; voir `CHANGELOG.md`) ;
 
 ---
 
@@ -37,11 +37,10 @@ plateforme à prévoir (mêmes postes que la validation tray 0.6).
 
 ---
 
-## Planifié
+### Update : aucun retour pendant la vérification et le téléchargement
 
-### Test update de bout en bout (0.6.0 → 0.7.0)
-
-Première mise à jour réelle = occasion du **test update de bout en bout** :
-check → téléchargement → pending →
-application au restart (swap Windows, exec Linux réels) ; auto-update en
-arrière-plan (thread 24 h) sur une vraie installation.
+Vu en réel lors de la migration 0.6.0 → 0.7.0 : la vérification (jusqu'à
+20 s par forge) et le téléchargement (jusqu'à 300 s) laissent la console
+muette — aucun statut « vérification… » / « téléchargement… », l'UI
+semble bloquée. Piste : état en cours affiché sur la ligne updates,
+propagé par le thread de check (`update.rs`).

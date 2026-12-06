@@ -2,6 +2,10 @@
 
 [English](https://forgejo.gdelaunay.fr/gdelaunay/zra/src/branch/main/CHANGELOG.en.md)
 
+## Non publié
+
+- **Zip de compat sur la release 0.7.0** : l'archive zip de staging (Windows, Linux) rattachée à la main — l'updater 0.6.0 télécharge encore ce format, l'exe standalone ne lui suffit pas. Extraite de l'exe publié (`scripts/extract-standalone-zip.mjs`, footer `ZRASTB01`). Update 0.6.0 → 0.7.0 validée en réel (check → téléchargement → pending → application au restart) ; à retirer des releases quand plus aucune 0.6.0 ne vit.
+
 ## v0.7.0 — 2026-12-06 — Exe standalone, installation unique (`2273e51`)
 
 - **Exe standalone** : un seul fichier par plateforme en release — le binaire tray avec l'archive « app » embarquée (footer `ZRASTB01`), assemblé par la CI (`ci-package-app.mjs`). Lancé tel quel, le stub **installe** : extraction directe de l'archive à l'emplacement fixe (`%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra`) puis lancement de la copie installée ; instance déjà installée → relance de celle-ci, ou **re-run = upgrade** si la version embarquée est plus récente (pending posé — même mécanique que l'update — appliqué immédiatement si aucune instance ne vit, sinon à l'arrêt ou depuis la console).

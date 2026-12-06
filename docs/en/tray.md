@@ -23,10 +23,14 @@ life, done by the stub:
    it is installed by construction; the onboarding that follows configures it
    and adds the Start Menu shortcut + applications key.
 
-There is no longer a bare "tray" asset or a zip archive in releases, and the
+There is no longer a bare "tray" asset in releases, and the
 console has no "Install on this machine" button anymore: the "app layout,
 not installed" state can no longer exist. Updates (5.4) download the
-standalone exe and read its embedded archive.
+standalone exe and read its embedded archive. Compat: the staging zip
+archive remains attached to 0.7.x releases — the 0.6.0 updater still
+downloads that format — extracted from the standalone exe
+(`scripts/extract-standalone-zip.mjs`); to be removed once no 0.6.0
+install survives.
 
 ## Two modes: machine and relay
 
