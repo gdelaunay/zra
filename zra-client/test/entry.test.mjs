@@ -171,7 +171,7 @@ test('blocksPieces() rend chaque sorte de ContentBlock', () => {
     { type: 'resource', resource: { uri: 'file:///vide' } },
   ])
   assert.equal(pieces.length, 7)
-  assert.match(pieces[0], /^<img alt="image".*src="data:image\/jpeg;base64,QUJD">$/)
+  assert.match(pieces[0], /^<img class="md-img" alt="image".*src="data:image\/jpeg;base64,QUJD">$/)
   assert.equal(pieces[1], '<p class="muted">[image]</p>', 'une image sans données est annoncée')
   assert.equal(pieces[2], '<p class="muted">[audio]</p>')
   // resource_link / resource → puces .mention (plus <code> ni contenu étalé).

@@ -22,6 +22,12 @@ const MAX_BLOCK = 100_000
 /** Bornes d'un lien : texte et URL démesurés ne sont pas des liens. */
 const MAX_LINK_TEXT = 1_000
 const MAX_LINK_URL = 4_096
+/** Image : URL ordinaire, ou data URI base64 (2 Mio ≈ 1,5 Mo d'image). */
+const MAX_IMAGE_URL = 4_096
+const MAX_IMAGE_DATA_URL = 2 * 1024 * 1024
+const IMAGE_DATA_URL = /^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+$/i
+/** Longueur d'une source refusée recopiée en clair (data URI en cours de flux). */
+const MAX_IMAGE_LITERAL = 120
 
 function bounded(text) {
   return text.length > MAX_BLOCK ? text.slice(0, MAX_BLOCK) + tr`\n…(bloc tronqué)` : text
@@ -178,10 +184,67 @@ function finder(s, ch) {
 }
 
 /**
- * Images, liens et autoliens, en une passe avant sur le texte échappé. Chaque
- * lien trouvé devient un jeton HTML final ; le reste du texte (entre les
- * jetons) subit seul les passes d'emphase. Les URL sont déjà échappées :
- * capturées dans le texte échappé, elles vont telles quelles dans le href.
+ * Images Markdown, en une passe avant sur le texte brut (le HTML produit est
+ * échappé ici, le reste du texte l'est ensuite une seule fois). Une image
+ * refusée reste du texte, sa source coupée pour ne pas déverser un base64
+ * entier dans le rendu.
+ */
+function imageScan(s, keep) {
+  if (!s.includes('![')) return s
+  const nextBracket = finder(s, ']')
+  const nextParen = finder(s, ')')
+  let out = ''
+  let i = 0
+  while (i < s.length) {
+    const at = s.indexOf('![', i)
+    if (at === -1) { out += s.slice(i); break }
+    out += s.slice(i, at)
+    const close = nextBracket(at + 2)
+    const end = close === -1 ? -1 : nextParen(close + 2)
+    if (close !== -1 && close - at - 2 <= MAX_LINK_TEXT && s[close + 1] === '(') {
+      const alt = s.slice(at + 2, close)
+      if (end === -1) {
+        // Parenthèse pas encore reçue (image en cours de flux) : le remplissage
+        // base64 n'est jamais affiché, le type et un « … » suffisent.
+        const rest = s.slice(close + 2)
+        const data = /^data:image\/[a-z0-9.+-]+;base64,/i.exec(rest)
+        if (data) { out += keep(escapeHtml(`![${alt}](${data[0]}…)`)); break }
+        const shown = rest.slice(0, MAX_IMAGE_LITERAL) + (rest.length > MAX_IMAGE_LITERAL ? '…' : '')
+        out += keep(escapeHtml(`![${alt}](${shown}`))
+        i = close + 2 + Math.min(rest.length, MAX_IMAGE_LITERAL)
+        continue
+      }
+      const url = s.slice(close + 2, end).split(/\s/)[0]
+      const html = imageHtml(alt, url)
+      if (html) { out += keep(html); i = end + 1; continue }
+      out += keep(literalImage(alt, url))
+      i = end + 1
+      continue
+    }
+    out += '!'
+    i = at + 1
+  }
+  return out
+}
+
+function imageHtml(alt, url) {
+  const data = IMAGE_DATA_URL.test(url)
+  if (!data && (!/^https?:\/\//i.test(url) || url.length > MAX_IMAGE_URL)) return null
+  if (data && url.length > MAX_IMAGE_DATA_URL) return null
+  return `<img class="md-img" src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async">`
+}
+
+/** Image refusée : le markdown d'origine, source coupée. */
+function literalImage(alt, url) {
+  const shown = url.length > MAX_IMAGE_LITERAL ? url.slice(0, MAX_IMAGE_LITERAL) + '…' : url
+  return escapeHtml(`![${alt}](${shown})`)
+}
+
+/**
+ * Liens et autoliens, en une passe avant sur le texte échappé. Chaque lien
+ * trouvé devient un jeton HTML final ; le reste du texte (entre les jetons)
+ * subit seul les passes d'emphase. Les URL sont déjà échappées : capturées dans
+ * le texte échappé, elles vont telles quelles dans le href.
  */
 function linkScan(s, keep) {
   const nextBracket = finder(s, ']')
@@ -189,24 +252,21 @@ function linkScan(s, keep) {
   let out = ''
   let i = 0
   while (i < s.length) {
-    const image = s[i] === '!' && s[i + 1] === '['
-    if (s[i] === '[' || image) {
-      const open = image ? i + 1 : i
-      const close = nextBracket(open + 1)
+    if (s[i] === '[') {
+      const close = nextBracket(i + 1)
       const end = close === -1 ? -1 : nextParen(close + 2)
-      if (close > open && close - open <= MAX_LINK_TEXT && s[close + 1] === '(' &&
+      if (close > i && close - i <= MAX_LINK_TEXT && s[close + 1] === '(' &&
           end !== -1 && end - close <= MAX_LINK_URL) {
-        const text = s.slice(open + 1, close)
+        const text = s.slice(i + 1, close)
         const url = s.slice(close + 2, end).split(/\s/)[0]
-        if ((image || text) && SAFE_URL.test(url)) {
-          const label = image ? `🖼 ${text || 'image'}` : emphasis(text).replace(/\n/g, '<br>')
-          out += keep(`<a href="${url}" target="_blank" rel="noreferrer">${label}</a>`)
+        if (text && SAFE_URL.test(url)) {
+          out += keep(`<a href="${url}" target="_blank" rel="noreferrer">${emphasis(text).replace(/\n/g, '<br>')}</a>`)
           i = end + 1
           continue
         }
       }
-      out += image ? '![' : '['
-      i = open + 1
+      out += '['
+      i++
       continue
     }
     // autolien : http(s):// en début de texte ou après un espace/une parenthèse
@@ -224,16 +284,19 @@ function linkScan(s, keep) {
   return out
 }
 
-/** Rendu inline : code, liens, gras, italique, barré — dans cet ordre, par jetons. */
+/** Rendu inline : code, images, liens, gras, italique, barré — dans cet ordre, par jetons. */
 export function inline(src) {
   const slots = []
   const keep = (html) => `\u0000${slots.push(html) - 1}\u0000`
-  let s = bounded(String(src ?? ''))
+  let s = String(src ?? '')
   // Le code d'abord, dans le texte brut : son contenu ne subit aucune passe.
   // Ouverture bornée à 32 backticks : une suite démesurée ne fait pas exploser
   // le retour arrière de la référence au même ouvreuse.
   s = s.replace(/(`{1,32})([\s\S]*?)\1/g, (_, _t, code) => keep(`<code>${escapeHtml(code.replace(/^ | $/g, ''))}</code>`))
-  s = escapeHtml(s)
+  // Puis les images, encore en texte brut : sorties avant la borne de rendu,
+  // une data URI base64 dépassant à elle seule MAX_BLOCK.
+  s = imageScan(s, keep)
+  s = escapeHtml(bounded(s))
   s = linkScan(s, keep)
   s = emphasis(s)
   s = s.replace(/\n/g, '<br>')
