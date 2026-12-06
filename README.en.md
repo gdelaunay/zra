@@ -44,7 +44,7 @@ ZRA observes and injects directly into the ACP stream between Zed and the agent 
 2. Launch the binary: it installs itself to its fixed location (`%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra`), then the onboarding wizard opens in the browser, wires Zed's agents, configures automatic startup, and shows the address and pairing code.
 3. On your phone (same Wi-Fi): open the displayed address (`http://192.168.x.x:7777`) and enter the 6-digit code.
 
-> No portable mode: the config lives in the user folder, the exe only installs and launches. Re-running the downloaded exe just launches the installed instance — updates come through the release channel. No bare "tray" binary either: a bare exe wouldn't find `app/`.
+> No portable mode: the config lives in the user folder, the exe only installs and launches. Re-running a newer exe upgrades the installation (immediately when the tray isn't running, otherwise at its quit or from the console); same version, it just launches the installed instance. No bare "tray" binary either: a bare exe wouldn't find `app/`.
 
 > **Relay mode (homelab)**: the same binary lets you pick **Relay** mode to serve the PWA over HTTPS and relay to all your machines by their private IP ([`docs/en/deploy.md`](docs/en/deploy.md) §4.1).
 

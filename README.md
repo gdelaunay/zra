@@ -44,7 +44,7 @@ ZRA observe et injecte directement dans le flux ACP entre Zed et l'agent — auc
 2. Lancer le binaire : il s'installe à son emplacement fixe (`%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra`), puis l'assistant s'ouvre dans le navigateur, câble les agents de Zed, configure le démarrage automatique et affiche l'adresse ainsi que le code d'appairage.
 3. Sur le téléphone (même Wi-Fi) : ouvrir l'adresse affichée (`http://192.168.x.x:7777`) et saisir le code à 6 chiffres.
 
-> Pas de mode portable : la config vit dans le dossier utilisateur, l'exe ne fait qu'installer et lancer. Relancer l'exe téléchargé revient à lancer l'instance installée — les mises à jour passent par le canal des releases. Pas de binaire « tray seul » non plus : l'exe nu ne trouverait pas `app/`.
+> Pas de mode portable : la config vit dans le dossier utilisateur, l'exe ne fait qu'installer et lancer. Relancer l'exe d'une version plus récente met l'installation à jour (immédiatement si le tray ne tourne pas, sinon à son arrêt ou depuis la console) ; même version, il lance l'installée. Pas de binaire « tray seul » non plus : l'exe nu ne trouverait pas `app/`.
 
 > **Mode Relais (homelab)** : le même binaire permet de choisir le mode **Relais** pour servir la PWA en HTTPS et relayer vers tous vos postes par leur IP privée ([`docs/fr/deploy.md`](docs/fr/deploy.md) §4.1).
 

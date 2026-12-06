@@ -13,9 +13,11 @@ archive appended to it (magic footer `ZRASTB01` + length, `standalone.rs` /
 user folder and a bare exe wouldn't find `app/`: installing is the only
 life, done by the stub:
 
-1. an instance is already installed → launch it as-is (the installed version
-   takes over; updates come through the release channel, not through
-   re-downloading);
+1. an instance is already installed → launch it as-is — or **re-run =
+   upgrade** when the embedded version is newer: it is posed as pending (same
+   machinery as updates, `update.rs::pose_pending`) and applied immediately if
+   no instance is alive (lock free), otherwise at tray quit or from the
+   console;
 2. otherwise → extract the archive **directly to the install location**
    (`install.rs::target`, zip root folder ignored), then launch the copy:
    it is installed by construction; the onboarding that follows configures it

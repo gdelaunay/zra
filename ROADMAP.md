@@ -25,14 +25,6 @@ taggé** : une ou deux phrases de description du jalon + « See CHANGELOG.md »
 
 ## Ouvert
 
-### Distribution — re-run = upgrade
-
-Relancer l'exe standalone d'une version plus récente que l'installée met
-l'installée à jour (aujourd'hui il la lance telle quelle : la mise à jour
-passe par le canal des releases). Réutiliser le swap de l'update (5.4) :
-version du zip embarqué > version installée → poser en pending et appliquer
-au prochain arrêt/redémarrage, sans inventer un second mécanisme.
-
 ### Distribution — accord utilisateur avant l'installation
 
 Le stub écrit sur le disque sans accord explicite (extraction à
@@ -58,13 +50,15 @@ arrière-plan (thread 24 h) sur une vraie installation.
 
 Un seul fichier par plateforme : le tray avec l'archive app embarquée (footer
 `ZRASTB01`), qui **installe** (extraction directe à l'emplacement fixe) puis
-lance la copie installée ; instance déjà installée → relance de celle-ci (les
-mises à jour passent par le canal des releases). **Plus de mode portable** :
-la notion disparaît avec l'exe autoportant — la case d'installation à
-l'onboarding et le bouton « Installer sur ce poste » de la console aussi,
-l'état « layout app non installé » ne peut plus exister. Un seul asset de
-release par plateforme (plus de zip, plus de binaire nu) ; l'update
-télécharge l'exe standalone et relit son archive embarquée. Téléchargement
-optionnel du tray par `npm run setup` supprimé avec l'asset nu.
-Implémenté et testé en réel sur Windows (extraction à la cible, redirection
-au second lancement, relance de bout en bout) — en attente de release.
+lance la copie installée ; instance déjà installée → relance de celle-ci,
+ou **re-run = upgrade** si l'archive embarquée est plus récente (posée en
+pending — même mécanique que l'update 5.4 — appliquée tout de suite si
+aucune instance ne vit, sinon à l'arrêt du tray ou depuis la console).
+**Plus de mode portable** : la notion disparaît avec l'exe autoportant — la
+case d'installation à l'onboarding et le bouton « Installer sur ce poste » de
+la console aussi, l'état « layout app non installé » ne peut plus exister.
+Un seul asset de release par plateforme (plus de zip, plus de binaire nu) ;
+l'update télécharge l'exe standalone et relit son archive embarquée.
+Téléchargement optionnel du tray par `npm run setup` supprimé avec l'asset nu.
+Implémenté et testé en réel sur Windows (extraction à la cible, redirection,
+re-run upgrade de bout en bout) — en attente de release.

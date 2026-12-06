@@ -13,9 +13,11 @@ L'asset de release est un exe auto-extracteur : le binaire tray avec l'archive
 config doit vivre dans le dossier utilisateur et l'exe nu ne trouverait pas
 `app/` : l'installation est la seule vie, faite par le stub :
 
-1. instance déjà installée → la lancer telle quelle (la version installée
-   prime, les mises à jour passent par le canal des releases, pas par un
-   re-téléchargement) ;
+1. instance déjà installée → la lancer telle quelle — ou **re-run =
+   upgrade** si la version embarquée est plus récente : elle est posée en
+   pending (même mécanique que l'update, `update.rs::pose_pending`) et
+   appliquée tout de suite si aucune instance ne vit (verrou libre), sinon
+   à l'arrêt du tray ou depuis la console ;
 2. sinon → extraire l'archive **directement à l'emplacement d'installation**
    (`install.rs::target`, racine du zip ignorée), puis lancer la copie : elle
    est installée par construction, l'onboarding qui suit configure et pose

@@ -165,8 +165,11 @@ HTTP éphémère dans le binaire, coupé une fois le setup fini. Pas de webview
   `scripts/ci-package-app.mjs`, lu par `standalone.rs`). **Pas de mode
   portable** : la config doit vivre dans le dossier utilisateur et l'exe nu
   ne trouverait pas `app/` — l'installation est la seule vie, faite par le
-  stub. Instance déjà installée → la lancer telle quelle (la version
-  installée prime, les mises à jour passent par le canal des releases).
+  stub. Instance déjà installée → la lancer telle quelle — ou **re-run =
+  upgrade** si la version embarquée est plus récente : posée en pending
+  (même mécanique que l'update 5.4, `pose_pending`), appliquée tout de suite
+  si aucune instance ne vit (verrou libre), sinon à l'arrêt du tray ou depuis
+  la console.
   Sinon → extraction **directe à l'emplacement d'installation** (racine du
   zip ignorée), lancement de la copie installée ; l'onboarding qui suit
   configure et pose raccourci + clé d'applications. Plus de zip à extraire,
@@ -243,8 +246,10 @@ doit vivre dans le dossier utilisateur et l'exe nu ne trouverait pas
   VS Code, sans élévation) ; `~/.local/share/zra` (Linux). Détection de l'état
   « installé » : le tray tourne-t-il depuis là ?
 - **Instance déjà installée** : la lancer telle quelle (message au journal,
-  pas deux vies parallèles) — la version installée prime, les mises à jour
-  passent par le canal des releases, pas par un re-téléchargement.
+  pas deux vies parallèles) — sauf version embarquée plus récente
+  (**re-run = upgrade**) : posée en pending via `pose_pending`, appliquée
+  tout de suite si le verrou du tray est libre, sinon à son arrêt ou depuis
+  la console. Même canal que l'auto-update, un seul mécanisme de swap.
 - **Onboarding (1er lancement)** : l'installation est déjà faite par le stub
   quand il tourne ; la page affiche une ligne d'information « Installé sur ce
   poste » (emplacement, désinstallable proprement) — pas de choix, pas de

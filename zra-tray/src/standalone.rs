@@ -7,8 +7,10 @@
 // `app/`, donc l'installation est la seule vie possible, faite par lui :
 //
 // 1. instance déjà installée → la lancer telle quelle (l'exe téléchargé
-//    n'est qu'un point d'entrée, la version installée prime — les mises à
-//    jour passent par le canal des releases, pas par un re-téléchargement) ;
+//    n'est qu'un point d'entrée — **sauf s'il est plus récent** : la version
+//    embarquée est alors posée en pending et appliquée à l'arrêt du tray,
+//    ou tout de suite si aucune instance ne vit ; même mécanique que
+//    l'update 5.4) ;
 // 2. sinon → extraire l'archive directement à l'emplacement d'installation
 //    (`install.rs::target`, racine du zip ignorée), poser raccourci et clé
 //    d'applications à l'onboarding qui suit, puis lancer la copie.
@@ -96,10 +98,11 @@ pub fn bootstrap() {
             std::process::exit(1);
         }
     };
-    // Déjà installé : la copie installée prime (c'est elle qui se met à jour
-    // par le canal des releases), pas deux vies.
+    // Déjà installé : la copie installée prime — ou re-run « upgrade » si
+    // l'archive embarquée est plus récente.
     if complete_at(&target) {
         eprintln!("{}", tr!("[zra-tray] instance installée détectée ({0}) — lancement de celle-ci.", target.display()));
+        maybe_upgrade(&payload, &target);
         launch_installed(&target);
     }
     if let Err(e) = install_payload(&payload, &target) {
@@ -107,6 +110,77 @@ pub fn bootstrap() {
         std::process::exit(1);
     }
     launch_installed(&target);
+}
+
+/// Re-run « upgrade » : l'archive embarquée est-elle plus récente que la
+/// version installée (même comparaison que le canal stable — pré-release
+/// rejetée) ? Si oui, la poser.
+fn maybe_upgrade(payload: &[u8], target: &Path) {
+    let Some(root) = archive_root(payload) else { return };
+    let Some(version) = embedded_version(&root, crate::update::target_triple()) else { return };
+    let Some(installed) = installed_version(target) else { return };
+    if crate::update::newer(&version, &installed) {
+        upgrade_installed(payload, target, &version);
+    }
+}
+
+/// Dossier racine de l'archive embarquée (`zra-<version>-<cible>/`).
+fn archive_root(payload: &[u8]) -> Option<String> {
+    let reader = std::io::Cursor::new(payload);
+    let archive = zip::ZipArchive::new(reader).ok()?;
+    root_folder(&archive)
+}
+
+/// Version de l'archive embarquée, lue sur son dossier racine
+/// `zra-<version>-<cible>/`. La cible doit être la nôtre (sinon l'exe est
+/// téléchargé pour une autre plateforme) et la version stable (pré-release
+/// rejetée, comme le canal des releases — `update.rs::parse_version`).
+fn embedded_version(root: &str, triple: Option<&str>) -> Option<String> {
+    let rest = root.strip_prefix("zra-")?;
+    let triple = triple?;
+    let v = rest.strip_suffix(&format!("-{triple}"))?;
+    (crate::update::parse_version(v).is_some()).then(|| v.to_string())
+}
+
+/// Version installée (`app/package.json`, lu aussi par la console).
+fn installed_version(target: &Path) -> Option<String> {
+    let text = fs::read_to_string(target.join("app").join("package.json")).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+    v.get("version")?.as_str().map(str::to_string)
+}
+
+/// Applique la mise à jour d'un re-run : posée en pending (même mécanique
+/// que l'update 5.4, `pose_pending`), puis :
+/// - instance vivante (verrou tenu) → appliquée à son arrêt ou depuis la
+///   console, on lance l'installée telle quelle ;
+/// - aucune instance → appliquée tout de suite, verrou tenu pendant
+///   l'opération : merge de `app/` puis exe (l'exe installé n'est pas
+///   verrouillé — pas de renommage de secours). Un échec laisse le pending :
+///   la console le montre, un re-run le retente.
+fn upgrade_installed(payload: &[u8], target: &Path, version: &str) {
+    let paths = crate::config::Paths::from_root(target.join("app"));
+    let Ok(inner) = crate::update::pose_pending(&paths, version, payload) else { return };
+    let lock_file = target.join("app").join(".zra").join("tray.lock");
+    let _ = fs::create_dir_all(lock_file.parent().expect("parent du verrou"));
+    let Ok(file) = fs::File::create(&lock_file) else { return };
+    let mut lock = fd_lock::RwLock::new(file);
+    let guard = lock.try_write();
+    if guard.is_err() {
+        eprintln!("{}", tr!("[zra-tray] version {0} prête — appliquée au prochain arrêt ou depuis la console de gestion.", version));
+        return;
+    }
+    let _guard = guard.expect("verrou tenu pendant l'application");
+    // Aucune instance vivante : application immédiate (le daemon meurt avec
+    // le tray ; un daemon lancé à la main serait un flux contributeur, hors
+    // emplacement installé).
+    if crate::update::merge_app(&inner, &paths).is_ok() {
+        let exe_name = if cfg!(windows) { "zra-tray.exe" } else { "zra-tray" };
+        let _ = fs::copy(inner.join(exe_name), target.join(exe_name));
+        let mut st = crate::update::UpdateState::load(&paths);
+        st.pending = None;
+        st.save(&paths);
+        crate::update::cleanup_pending(&paths);
+    }
 }
 
 /// Lancer la copie installée et sortir — même règle que l'ancien
@@ -338,6 +412,89 @@ mod tests {
         zw.write_all(b"a").unwrap();
         let zip = zw.finish().unwrap().into_inner();
         assert!(install_payload(&zip, &dir.join("cible")).is_err());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn version_embarquee_lue_sur_la_racine() {
+        let lx = Some("x86_64-unknown-linux-gnu");
+        assert_eq!(embedded_version("zra-0.7.1-x86_64-unknown-linux-gnu", lx).as_deref(), Some("0.7.1"));
+        // Pré-release : rejetée comme sur le canal stable.
+        assert_eq!(embedded_version("zra-0.6.0-dev-x86_64-unknown-linux-gnu", lx), None);
+        // Autre plateforme, préfixe absent : pas une version lisible.
+        assert_eq!(embedded_version("zra-0.7.1-x86_64-pc-windows-msvc", lx), None);
+        assert_eq!(embedded_version("0.7.1-x86_64-unknown-linux-gnu", lx), None);
+        assert_eq!(embedded_version("zra-0.7.1-x86_64-unknown-linux-gnu", None), None);
+    }
+
+    /// Une installation cible jouable : exe + app/ avec package.json versionné.
+    fn fake_install(target: &Path, version: &str) {
+        let exe_name = if cfg!(windows) { "zra-tray.exe" } else { "zra-tray" };
+        fs::create_dir_all(target.join("app/zra-daemon")).unwrap();
+        fs::write(target.join(exe_name), "vieux").unwrap();
+        fs::write(target.join("app/zra-daemon/index.js"), "vieux").unwrap();
+        fs::write(target.join("app/package.json"), format!("{{\"version\":\"{version}\"}}")).unwrap();
+    }
+
+    /// Archive zip (dossier racine conservé) : le contenu d'une future version.
+    fn zip_app(root: &str, contenu: &str) -> Vec<u8> {
+        let mut zw = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let opts: zip::write::FileOptions<'_, ()> = zip::write::FileOptions::default();
+        let sep = '/';
+        zw.start_file(format!("{root}{sep}app{sep}zra-daemon{sep}index.js"), opts).unwrap();
+        zw.write_all(contenu.as_bytes()).unwrap();
+        zw.start_file(format!("{root}{sep}app{sep}package.json"), opts).unwrap();
+        zw.write_all(b"{\"version\":\"0.7.1\"}").unwrap();
+        let exe_name = if cfg!(windows) { "zra-tray.exe" } else { "zra-tray" };
+        zw.start_file(format!("{root}{sep}{exe_name}"), opts).unwrap();
+        zw.write_all(b"neuf").unwrap();
+        zw.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn rerun_upgrade_applique_sans_instance_vivante() {
+        let dir = tmp("upgrade");
+        let target = dir.join("cible");
+        fake_install(&target, "0.7.0");
+        let payload = zip_app("zra-0.7.1-x", "neuf");
+
+        upgrade_installed(&payload, &target, "0.7.1");
+
+        // App mergée, exe remplacé, pending consommé.
+        assert_eq!(fs::read_to_string(target.join("app/zra-daemon/index.js")).unwrap(), "neuf");
+        assert_eq!(installed_version(&target).as_deref(), Some("0.7.1"));
+        let exe_name = if cfg!(windows) { "zra-tray.exe" } else { "zra-tray" };
+        assert_eq!(fs::read_to_string(target.join(exe_name)).unwrap(), "neuf");
+        assert!(!target.join("app/.zra/updates/pending-0.7.1").exists(), "pending consommé");
+        let st: crate::update::UpdateState =
+            serde_json::from_str(&fs::read_to_string(target.join("app/.zra/updates/state.json")).unwrap()).unwrap();
+        assert!(st.pending.is_none(), "état sans pending");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn rerun_upgrade_attend_une_instance_vivante() {
+        let dir = tmp("upgrade-vivant");
+        let target = dir.join("cible");
+        fake_install(&target, "0.7.0");
+        let payload = zip_app("zra-0.7.1-x", "neuf");
+
+        // Instance vivante simulée : le verrou est tenu par un autre handle.
+        let lock_file = target.join("app/.zra/tray.lock");
+        fs::create_dir_all(lock_file.parent().unwrap()).unwrap();
+        let holder = fs::File::create(&lock_file).unwrap();
+        let mut held = fd_lock::RwLock::new(holder);
+        let held_guard = held.try_write();
+
+        upgrade_installed(&payload, &target, "0.7.1");
+
+        // L'app n'est PAS touchée : le pending attend l'arrêt du tray.
+        assert_eq!(fs::read_to_string(target.join("app/zra-daemon/index.js")).unwrap(), "vieux");
+        assert!(target.join("app/.zra/updates/pending-0.7.1").is_dir(), "pending posé");
+        let st: crate::update::UpdateState =
+            serde_json::from_str(&fs::read_to_string(target.join("app/.zra/updates/state.json")).unwrap()).unwrap();
+        assert_eq!(st.pending.as_deref(), Some("0.7.1"));
+        drop(held_guard);
         fs::remove_dir_all(&dir).unwrap();
     }
 }

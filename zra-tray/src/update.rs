@@ -214,13 +214,21 @@ pub fn download(paths: &Paths, version: &str) -> Result<PathBuf, String> {
     // Archive embarquée de l'exe standalone (footer — standalone.rs).
     let (off, len) = crate::standalone::payload_range(&bytes)
         .ok_or_else(|| tr!("l'exe standalone téléchargé n'embarque pas d'archive"))?;
+    let payload = &bytes[off as usize..(off + len) as usize];
+    pose_pending(paths, version, payload)
+}
 
+/// Pose un zip en pending : extraction dans `.zra/updates/pending-<v>/`
+/// (dossier racine conservé, exe + app/ validés), état `pending` mis à jour.
+/// Utilisé par le téléchargement de l'update et par le re-run « upgrade » du
+/// standalone (standalone.rs) — un seul mécanisme. Renvoie le dossier racine
+/// extrait (celui qui contient l'exe et app/).
+pub(crate) fn pose_pending(paths: &Paths, version: &str, zip: &[u8]) -> Result<PathBuf, String> {
     let dir = pending_dir(paths, version);
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).map_err(|e| tr!("création de {0} : {1}", dir.display(), e))?;
     let zip_path = updates_dir(paths).join("embedded.zip");
-    let payload = &bytes[off as usize..(off + len) as usize];
-    fs::write(&zip_path, payload).map_err(|e| tr!("écriture du zip : {0}", e))?;
+    fs::write(&zip_path, zip).map_err(|e| tr!("écriture du zip : {0}", e))?;
     extract_zip(&zip_path, &dir)?;
     let _ = fs::remove_file(&zip_path);
 
@@ -235,6 +243,9 @@ pub fn download(paths: &Paths, version: &str) -> Result<PathBuf, String> {
     if !exe.is_file() || !inner.join("app/zra-daemon/index.js").is_file() {
         return Err(tr!("archive incomplète (exe ou app/ manquant)"));
     }
+    let mut st = UpdateState::load(paths);
+    st.pending = Some(version.to_string());
+    st.save(paths);
     Ok(inner)
 }
 
@@ -352,7 +363,8 @@ pub fn apply_and_relaunch(paths: &Paths, inner: &Path) -> Result<(), String> {
     }
 }
 
-fn cleanup_pending(paths: &Paths) {
+/// Retrait des dossiers pending (après application).
+pub(crate) fn cleanup_pending(paths: &Paths) {
     if let Ok(entries) = fs::read_dir(updates_dir(paths)) {
         for entry in entries.filter_map(Result::ok) {
             let name = entry.file_name();

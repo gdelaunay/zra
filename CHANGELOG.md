@@ -4,7 +4,7 @@
 
 ## Non publié
 
-- **Exe standalone** : un seul fichier par plateforme en release — le binaire tray avec l'archive « app » embarquée (footer `ZRASTB01`), assemblé par la CI (`ci-package-app.mjs`). Lancé tel quel, le stub **installe** : extraction directe de l'archive à l'emplacement fixe (`%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra`) puis lancement de la copie installée ; instance déjà installée → relance de celle-ci.
+- **Exe standalone** : un seul fichier par plateforme en release — le binaire tray avec l'archive « app » embarquée (footer `ZRASTB01`), assemblé par la CI (`ci-package-app.mjs`). Lancé tel quel, le stub **installe** : extraction directe de l'archive à l'emplacement fixe (`%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra`) puis lancement de la copie installée ; instance déjà installée → relance de celle-ci, ou **re-run = upgrade** si la version embarquée est plus récente (pending posé — même mécanique que l'update — appliqué immédiatement si aucune instance ne vit, sinon à l'arrêt ou depuis la console).
 - **Fin du mode portable** : la notion disparaît avec l'exe autoportant. La case « Installer sur ce poste » de l'onboarding (info « Installé sur ce poste » à la place) et le bouton « Installer sur ce poste » de la console sont retirés — l'installation précède l'onboarding par construction, et l'état « layout app non installé » ne peut plus exister.
 - **Un seul asset par plateforme** : plus d'archive zip ni de binaire tray nu en release — l'exe nu ne trouvait pas `app/` (« Racine ZRA introuvable »). L'update (5.4) télécharge l'exe standalone et relit son archive embarquée ; `npm run setup` ne propose plus le téléchargement du binaire (feature supprimée, `tray-download.mjs` retiré).
 
