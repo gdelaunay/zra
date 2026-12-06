@@ -72,10 +72,12 @@ export function standaloneName(version, target) {
 
 /**
  * Exe standalone : binaire + zip (staging) + footer [taille u64 LE][magie].
- * Lancé tel quel, le stub lit son footer et **installe** : extraction
- * directe à l'emplacement fixe, puis lancement de la copie installée — ou
- * relance de l'instance déjà installée (standalone.rs). Le zip reste un
- * intermédiaire de build, embarqué : plus aucun asset zip.
+ * Sous Linux le standalone porte le nom du staging (sans extension) : le
+ * staging est lu puis remplacé par l'assemblé. Lancé tel quel, le stub lit
+ * son footer et **installe** : extraction directe à l'emplacement fixe,
+ * puis lancement de la copie installée — ou relance de l'instance déjà
+ * installée (standalone.rs). Le zip reste un intermédiaire de build,
+ * embarqué : plus aucun asset zip.
  */
 export function buildStandalone({ staging, target, version = trayVersion(), outDir = join(ROOT, 'dist') } = {}) {
   if (!staging || !target) throw new Error('--target requis (ex. x86_64-pc-windows-msvc).')
@@ -84,11 +86,14 @@ export function buildStandalone({ staging, target, version = trayVersion(), outD
   if (!existsSync(binary)) throw new Error(`Binaire absent : ${binary}`)
   const zipPath = join(outDir, archiveName(version, target))
   zipStaging(staging, zipPath)
+  // Sous Linux, standaloneName == nom du staging (pas d'extension) : tout est
+  // lu avant la suppression — le staging est consommé par l'assemblage.
+  const bin = readFileSync(binary)
   const zip = readFileSync(zipPath)
   rmSync(zipPath, { force: true })
   const out = join(outDir, standaloneName(version, target))
-  rmSync(out, { force: true })
-  writeFileSync(out, Buffer.concat([readFileSync(binary), zip, standaloneFooter(zip.length)]))
+  rmSync(out, { recursive: true, force: true })
+  writeFileSync(out, Buffer.concat([bin, zip, standaloneFooter(zip.length)]))
   return out
 }
 
