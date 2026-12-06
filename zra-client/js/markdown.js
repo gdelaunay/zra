@@ -26,6 +26,8 @@ const MAX_LINK_URL = 4_096
 const MAX_IMAGE_URL = 4_096
 const MAX_IMAGE_DATA_URL = 2 * 1024 * 1024
 const IMAGE_DATA_URL = /^data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+$/i
+/** Budget cumulé des data URI d'un même bloc : borné même si le message ne l'est pas. */
+const MAX_IMAGE_DATA_TOTAL = 8 * 1024 * 1024
 /** Longueur d'une source refusée recopiée en clair (data URI en cours de flux). */
 const MAX_IMAGE_LITERAL = 120
 
@@ -195,6 +197,7 @@ function imageScan(s, keep) {
   const nextParen = finder(s, ')')
   let out = ''
   let i = 0
+  let dataTotal = 0
   while (i < s.length) {
     const at = s.indexOf('![', i)
     if (at === -1) { out += s.slice(i); break }
@@ -205,19 +208,29 @@ function imageScan(s, keep) {
       const alt = s.slice(at + 2, close)
       if (end === -1) {
         // Parenthèse pas encore reçue (image en cours de flux) : le remplissage
-        // base64 n'est jamais affiché, le type et un « … » suffisent.
+        // n'est jamais affiché, quelle que soit la forme de la data URI — le
+        // type et un « … » suffisent.
         const rest = s.slice(close + 2)
-        const data = /^data:image\/[a-z0-9.+-]+;base64,/i.exec(rest)
+        const data = /^data:image\/[a-z0-9.+-]+;base64,/i.exec(rest) ||
+          /^data:image\/[a-z0-9.+-]+[,;]/i.exec(rest)
         if (data) { out += keep(escapeHtml(`![${alt}](${data[0]}…)`)); break }
         const shown = rest.slice(0, MAX_IMAGE_LITERAL) + (rest.length > MAX_IMAGE_LITERAL ? '…' : '')
-        out += keep(escapeHtml(`![${alt}](${shown}`))
-        i = close + 2 + Math.min(rest.length, MAX_IMAGE_LITERAL)
-        continue
+        out += keep(escapeHtml(`![${alt}](${shown})`))
+        // Pas de parenthèse fermante dans tout le reste : il appartient tout
+        // entier à la source en cours de réception — rien à chercher derrière.
+        break
       }
       const url = s.slice(close + 2, end).split(/\s/)[0]
-      const html = imageHtml(alt, url)
-      if (html) { out += keep(html); i = end + 1; continue }
-      out += keep(literalImage(alt, url))
+      // URL http(s) bornée, ou data URI base64 dans les bornes par image et
+      // cumulées : rendue en <img> ; refusée sinon, la source coupée en clair.
+      const isData = IMAGE_DATA_URL.test(url)
+      const ok = isData
+        ? url.length <= MAX_IMAGE_DATA_URL && dataTotal + url.length <= MAX_IMAGE_DATA_TOTAL
+        : /^https?:\/\//i.test(url) && url.length <= MAX_IMAGE_URL
+      if (ok) {
+        if (isData) dataTotal += url.length
+        out += keep(`<img class="md-img" src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async">`)
+      } else out += keep(literalImage(alt, url))
       i = end + 1
       continue
     }
@@ -225,13 +238,6 @@ function imageScan(s, keep) {
     i = at + 1
   }
   return out
-}
-
-function imageHtml(alt, url) {
-  const data = IMAGE_DATA_URL.test(url)
-  if (!data && (!/^https?:\/\//i.test(url) || url.length > MAX_IMAGE_URL)) return null
-  if (data && url.length > MAX_IMAGE_DATA_URL) return null
-  return `<img class="md-img" src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async">`
 }
 
 /** Image refusée : le markdown d'origine, source coupée. */
@@ -244,9 +250,11 @@ function literalImage(alt, url) {
  * Liens et autoliens, en une passe avant sur le texte échappé. Chaque lien
  * trouvé devient un jeton HTML final ; le reste du texte (entre les jetons)
  * subit seul les passes d'emphase. Les URL sont déjà échappées : capturées dans
- * le texte échappé, elles vont telles quelles dans le href.
+ * le texte échappé, elles vont telles quelles dans le href. Le libellé peut
+ * contenir des jetons (code, image) : substitués ici — la substitution finale
+ * ne parcourt que le premier niveau, elle n'atteindrait pas un jeton imbriqué.
  */
-function linkScan(s, keep) {
+function linkScan(s, keep, slots) {
   const nextBracket = finder(s, ']')
   const nextParen = finder(s, ')')
   let out = ''
@@ -260,7 +268,9 @@ function linkScan(s, keep) {
         const text = s.slice(i + 1, close)
         const url = s.slice(close + 2, end).split(/\s/)[0]
         if (text && SAFE_URL.test(url)) {
-          out += keep(`<a href="${url}" target="_blank" rel="noreferrer">${emphasis(text).replace(/\n/g, '<br>')}</a>`)
+          const label = emphasis(text).replace(/\n/g, '<br>')
+            .replace(/\u0000(\d+)\u0000/g, (_, n) => slots[Number(n)] ?? '')
+          out += keep(`<a href="${url}" target="_blank" rel="noreferrer">${label}</a>`)
           i = end + 1
           continue
         }
@@ -297,7 +307,7 @@ export function inline(src) {
   // une data URI base64 dépassant à elle seule MAX_BLOCK.
   s = imageScan(s, keep)
   s = escapeHtml(bounded(s))
-  s = linkScan(s, keep)
+  s = linkScan(s, keep, slots)
   s = emphasis(s)
   s = s.replace(/\n/g, '<br>')
   return s.replace(/\u0000(\d+)\u0000/g, (_, n) => slots[Number(n)])

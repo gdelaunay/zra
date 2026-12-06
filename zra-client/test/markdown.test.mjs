@@ -163,7 +163,8 @@ test('image : rendu dans un paragraphe et une liste', () => {
 })
 
 test('image : schéma non http(s) refusé, markdown laissé en texte', () => {
-  for (const url of ['javascript:alert(1)', 'file:///etc/passwd', 'data:text/html;base64,PHNjcmlwdD4=']) {
+  for (const url of ['javascript:alert(1)', 'file:///etc/passwd', 'data:text/html;base64,PHNjcmlwdD4=',
+    'data:image/png,QUJD', 'data:image/png;charset=utf-8;base64,QUJD']) {
     const html = inline(`![x](${url})`)
     assert.equal(html, `![x](${url})`, url)
     assert.doesNotMatch(html, /<img/, url)
@@ -190,6 +191,37 @@ test('image : data URI en cours de flux (parenthèse non refermée) ne déverse 
   }
   assert.equal(inline(full.slice(0, 40)), '![x](data:image/png;base64,…)')
   assert.match(inline(full), /^<img class="md-img" src="data:image\/png;base64,/)
+})
+
+test('image : data URI non canonique en cours de flux ne déverse pas non plus', () => {
+  assert.equal(inline('![x](data:image/png,' + 'A'.repeat(5000)), '![x](data:image/png,…)')
+  assert.equal(inline('![x](data:image/png;charset=utf-8;base64,' + 'A'.repeat(5000)), '![x](data:image/png;…)')
+})
+
+test('image : URL externe en cours de flux, littéral fermé et coupé', () => {
+  assert.equal(inline('![x](https://a'), '![x](https://a)')
+  const html = inline('![x](https://' + 'a'.repeat(200))
+  assert.ok(html.startsWith('![x](https://a'), html)
+  assert.ok(html.endsWith('…)'), html)
+  assert.ok(html.length < 140, html)
+})
+
+test('image : imbriquée dans le texte d un lien, le jeton est substitué (pas de marqueur résiduel)', () => {
+  assert.equal(inline('[![x](https://i.png)](https://a)'),
+    '<a href="https://a" target="_blank" rel="noreferrer"><img class="md-img" src="https://i.png" alt="x" loading="lazy" decoding="async"></a>')
+  // Le défaut préexistait pour le code dans un lien : jeton substitué aussi.
+  assert.equal(inline('[`c`](https://a)'),
+    '<a href="https://a" target="_blank" rel="noreferrer"><code>c</code></a>')
+})
+
+test('image : budget cumulé des data URI (8 Mio) — au-delà, la source reste du texte', () => {
+  const one = `data:image/png;base64,${'A'.repeat(1024 * 1024)}`
+  const msg = Array.from({ length: 9 }, (_, k) => `![${k}](${one})`).join(' ')
+  const html = inline(msg)
+  // 7 × 1 Mio et des poussières : la 8e dépasserait le budget de 8 Mio.
+  assert.equal((html.match(/<img /g) ?? []).length, 7)
+  assert.match(html, /!\[7\]\(data:image\/png;base64,A+…\)/)
+  assert.match(html, /!\[8\]\(data:image\/png;base64,A+…\)/)
 })
 
 test('image : dans le code inline, elle reste du code', () => {
