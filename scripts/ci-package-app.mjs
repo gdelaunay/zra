@@ -76,8 +76,8 @@ export function standaloneName(version, target) {
  * staging est lu puis remplacé par l'assemblé. Lancé tel quel, le stub lit
  * son footer et **installe** : extraction directe à l'emplacement fixe,
  * puis lancement de la copie installée — ou relance de l'instance déjà
- * installée (standalone.rs). Le zip reste un intermédiaire de build,
- * embarqué : plus aucun asset zip.
+ * installée (standalone.rs). Le zip de staging reste en sortie : asset de
+ * compat pour les updaters 0.6.0 (ils téléchargent encore ce format).
  */
 export function buildStandalone({ staging, target, version = trayVersion(), outDir = join(ROOT, 'dist') } = {}) {
   if (!staging || !target) throw new Error('--target requis (ex. x86_64-pc-windows-msvc).')
@@ -90,7 +90,9 @@ export function buildStandalone({ staging, target, version = trayVersion(), outD
   // lu avant la suppression — le staging est consommé par l'assemblage.
   const bin = readFileSync(binary)
   const zip = readFileSync(zipPath)
-  rmSync(zipPath, { force: true })
+  // Le zip reste en sortie : asset de compat rattaché à la release — les
+  // updaters 0.6.0 téléchargent encore ce format (à retirer quand plus
+  // aucune 0.6.0 ne vit).
   const out = join(outDir, standaloneName(version, target))
   rmSync(out, { recursive: true, force: true })
   writeFileSync(out, Buffer.concat([bin, zip, standaloneFooter(zip.length)]))

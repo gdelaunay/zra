@@ -5,7 +5,7 @@
 ## Unreleased
 
 - **Executable bit lost during zip extraction (Linux)**: extraction didn't restore Unix modes — the extracted binary lost its `+x`, killing updates (rename then `exec` failing with EACCES, tray dead after "Apply and restart") as well as fresh standalone installs. Extraction now restores the mode carried by the archive, and `0755` is forced at every point that places the binary (pending apply, stub install and re-run upgrade).
-- **Compat zip on the 0.7.0 release**: the staging zip archive (Windows, Linux) attached by hand — the 0.6.0 updater still downloads that format; the standalone exe alone doesn't help it. Extracted from the published exe (`scripts/extract-standalone-zip.mjs`, `ZRASTB01` footer). Update 0.6.0 → 0.7.0 validated for real (check → download → pending → apply on restart); to be removed from releases once no 0.6.0 install survives.
+- **Compat zip on the 0.7.0 release**: the staging zip archive (Windows, Linux) attached by hand — the 0.6.0 updater still downloads that format; the standalone exe alone doesn't help it. Extracted from the published exe (`scripts/extract-standalone-zip.mjs`, `ZRASTB01` footer). Update 0.6.0 → 0.7.0 validated for real on Windows (check → download → pending → apply on restart); on Linux, the extracted binary lost its executable bit (bug fixed above — recovery: `chmod +x ~/.local/share/zra/zra-tray`). From 0.7.1 on, the CI attaches the zip automatically (compat asset, to be removed once no 0.6.0 install survives).
 
 ## v0.7.0 — 2026-12-06 — Standalone exe, single installation (`2273e51`)
 

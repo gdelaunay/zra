@@ -1,11 +1,13 @@
 name: Release
 
 # Exe standalone zra attaché à la release du tag, sur LES DEUX forges : le
-# seul asset par plateforme (binaire tray + archive « app » embarquée,
-# ci-package-app.mjs). Ce fichier vit dans .github/workflows — GitHub le lit
-# nativement, Forgejo le lit en repli (pas de dossier .forgejo/workflows :
-# Forgejo ne lit que le premier dossier trouvé). Le tag arrive sur GitHub via
-# le push mirror.
+# seul asset d'installation par plateforme (binaire tray + archive « app »
+# embarquée, ci-package-app.mjs) — plus le zip de staging en asset de
+# compat pour les updaters 0.6.0, qui téléchargent encore ce format
+# (à retirer quand plus aucune 0.6.0 ne vit). Ce fichier vit dans
+# .github/workflows — GitHub le lit nativement, Forgejo le lit en repli
+# (pas de dossier .forgejo/workflows : Forgejo ne lit que le premier
+# dossier trouvé). Le tag arrive sur GitHub via le push mirror.
 #
 # Runners :
 #   GitHub  : hébergés (ubuntu-latest, windows-latest).
@@ -103,8 +105,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # Un seul asset par plateforme : l'exe standalone grand public
-          # (même version, gate tag == Cargo.toml).
+          # Asset d'installation : l'exe standalone grand public (même version,
+          # gate tag == Cargo.toml), puis le zip de staging en compat 0.6.0.
           ver="${GITHUB_REF_NAME#v}"
           exe=""; [[ "${{ matrix.target }}" == *windows* ]] && exe=".exe"
+          # Asset de compat : le zip de staging, pour l'updater 0.6.0.
           node scripts/ci-release-asset.mjs --file "dist/zra-${ver}-${{ matrix.target }}${exe}"
+          node scripts/ci-release-asset.mjs --file "dist/zra-${ver}-${{ matrix.target }}.zip"

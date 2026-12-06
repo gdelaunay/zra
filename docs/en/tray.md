@@ -27,10 +27,10 @@ There is no longer a bare "tray" asset in releases, and the
 console has no "Install on this machine" button anymore: the "app layout,
 not installed" state can no longer exist. Updates (5.4) download the
 standalone exe and read its embedded archive. Compat: the staging zip
-archive remains attached to 0.7.x releases — the 0.6.0 updater still
-downloads that format — extracted from the standalone exe
-(`scripts/extract-standalone-zip.mjs`); to be removed once no 0.6.0
-install survives.
+archive remains attached to releases (by the CI from 0.7.1 on; attached by
+hand for 0.7.0) — the 0.6.0 updater still downloads that format; the exe
+embeds the same zip (`scripts/extract-standalone-zip.mjs` serves as a
+manual catch-up); to be removed once no 0.6.0 install survives.
 
 ## Two modes: machine and relay
 

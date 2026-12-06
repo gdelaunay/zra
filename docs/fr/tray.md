@@ -26,10 +26,11 @@ config doit vivre dans le dossier utilisateur et l'exe nu ne trouverait pas
 Il n'existe plus d'asset « tray seul » en release, et la console n'a plus
 de bouton « Installer sur ce poste » : l'état « layout app non installé » ne
 peut plus exister. L'update (5.4) télécharge l'exe standalone et relit son
-archive embarquée. Compat : l'archive zip de staging reste rattachée aux
-releases 0.7.x — l'updater 0.6.0 télécharge encore ce format — extraite de
-l'exe standalone (`scripts/extract-standalone-zip.mjs`) ; à retirer quand
-plus aucune 0.6.0 ne vit.
+archive embarquée. Compat : l’archive zip de staging reste rattachée aux
+releases (par la CI, à partir de 0.7.1 ; posée à la main pour 0.7.0) —
+l’updater 0.6.0 télécharge encore ce format, l’exe embarque le même zip
+(`scripts/extract-standalone-zip.mjs` sert de rattrapage manuel) ; à
+retirer quand plus aucune 0.6.0 ne vit.
 
 ## Deux modes : poste et relais
 

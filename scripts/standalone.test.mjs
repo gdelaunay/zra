@@ -52,6 +52,8 @@ test('assemblage : sous Linux le standalone remplace le staging de même nom (pa
     const out = buildStandalone({ staging, target, version: '0.7.0', outDir })
     assert.equal(out, staging) // le dossier est devenu le fichier standalone
     assert.equal(existsSync(join(staging, 'app')), false) // staging consommé
+    // Contrat compat : le zip de staging reste en sortie (asset pour l'updater 0.6.0)
+    assert.equal(existsSync(join(outDir, 'zra-0.7.0-x86_64-unknown-linux-gnu.zip')), true)
 
     const file = readFileSync(out)
     assert.ok(file.subarray(0, 64).equals(bin)) // binaire en tête
