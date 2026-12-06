@@ -36,20 +36,6 @@ nu téléchargé depuis la release ne trouve pas `app/` et sort en erreur
 pour le grand public. Piste technique : stub auto-extracteur Rust (crate
 `zip` déjà au projet).
 
-### Thread ouvert pendant une génération : « hors ligne » clignotant
-
-Signalé en 0.6.0 (version du poste à confirmer) sur le poste `fractal`, avec des
-threads en cours de génération côté agent. À l'ouverture d'un de ces threads, la
-PWA affiche « Chargement de l'historique (session/load)… » puis « fractal hors
-ligne » en erreur, et clignote entre les deux. **Ne touche que les threads longs**
-— un thread long qui fonctionne par ailleurs ne bouge pas, et le réseau n'est pas
-en cause : le poste n'est pas réellement injoignable, c'est autre chose. Piste
-principale : le rejeu d'un historique volumineux (une seule trame `history`
-très grosse, ou `session/load` qui relance l'agent) — à vérifier avec le journal
-du daemon au moment du clignotement, et en regardant ce que voit le client
-(fermeture de socket côté relais ? trame unique trop grosse ? heartbeat `ping`
-15 s / `pong` 6 s qui conclut à une coupure alors que la connexion tient ?).
-
 ---
 
 ## Planifié

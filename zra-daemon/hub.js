@@ -300,13 +300,19 @@ export class Hub {
 
     // Thread vivant : tout ce que l'agent a émis est passé par le shim, donc
     // par le ring buffer. On le rend tel quel plutôt que de lancer une seconde
-    // instance de l'agent sur une session que Zed tient déjà ouverte.
-    if (this.shims.hasSession(thread.sessionId) && this.covers(thread.sessionId)) {
+    // instance de l'agent sur une session que Zed tient déjà ouverte — même si
+    // le ring n'en a pas toute l'histoire (thread ouvert avant le daemon, ring
+    // évicté par une longue génération) : un extrait récent marqué incomplet
+    // vaut mieux qu'une relecture qui relance l'agent en pleine génération et
+    // renvoie son replay entier à chaque reconnexion (clignotement « hors
+    // ligne » vu en 0.6.0 : trame démesurée, gel du client, reconnexion, et
+    // cache de relecture invalidé par un `updated_at` qui bouge).
+    if (this.shims.hasSession(thread.sessionId)) {
       const events = this.rings.read(threadId)
       conn.send({
         type: 'history', threadId,
         updates: events.map((e) => e.update),
-        complete: !this.rings.truncated(threadId),
+        complete: this.covers(thread.sessionId) && !this.rings.truncated(threadId),
         until: this.rings.cursor(),
       })
       return
