@@ -586,6 +586,12 @@ span.group__name,span.group__meta,span.machine__awake-ttl,.group__chevron{ margi
   text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text-accent) 50%, transparent);
   background: color-mix(in srgb, var(--editor-foreground) 2.5%, transparent);
 }
+/* Image du markdown (`![alt](src)`, url ou data URI) : bornée comme les blocs
+ * image d'un message, 100 % de la largeur au plus sur mobile. */
+.md img.md-img {
+  display: block; max-width: 100%; max-height: 384px; width: auto; height: auto;
+  margin: var(--sp-2) 0; border-radius: var(--radius); object-fit: contain;
+}
 /* Bloc de code : padding 8, marge 8/12, bordure border_variant, fond
  * editor_background, rayon 8, police buffer 12 ; copier au survol (au tap). */
 .md .codeblock {

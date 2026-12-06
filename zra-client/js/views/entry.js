@@ -145,7 +145,7 @@ export function blocksPieces(blocks) {
         break
       case 'image':
         parts.push(b.data
-          ? `<img alt="image" style="max-width:384px;max-height:384px;border-radius:4px" src="data:${escapeHtml(b.mimeType || 'image/png')};base64,${escapeHtml(b.data)}">`
+          ? `<img class="md-img" alt="image" src="data:${escapeHtml(b.mimeType || 'image/png')};base64,${escapeHtml(b.data)}" loading="lazy" decoding="async">`
           : '<p class="muted">[image]</p>')
         break
       case 'audio':

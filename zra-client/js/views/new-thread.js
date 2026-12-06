@@ -64,6 +64,7 @@ export function NewThreadView({ machineId, navigate }) {
     let spec = null
     if (c.error) spec = errorSpec(c.error)
     else if (m.status === 'locked') spec = { severity: 'error', title: tr`Appairage requis`, desc: tr`${m.label} doit être appairé depuis la liste des threads.` }
+    else if (m.status === 'connecting') spec = { severity: 'info', title: tr`Reconnexion à ${m.label}…`, spinner: true }
     else if (m.status !== 'online') spec = { severity: 'error', title: tr`${m.label} hors ligne`, desc: m.error || tr`Reconnexion automatique.` }
     label.classList.toggle('hidden', Boolean(spec))
     clear(calloutSlot)

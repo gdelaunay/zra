@@ -301,11 +301,14 @@ created folder stays).
 ```ts
 { type: 'rename_thread', threadId: string, title: string }
 ```
-Renames the thread over ACP (`session/set_title`, unstable — `docs/en/acp.md`).
-Live thread: the shim issues the request; closed thread: disposable client,
-without reopening Zed. Answer: updated `threads` — the title returned by the
-agent (normalized) is overlaid until Zed's index catches up. Empty title ⇒
-ignored; agent without the capability ⇒ `error` `capability_missing`.
+Renames the thread (`docs/en/acp.md`). `session/set_title` first: live thread,
+the shim issues the request; closed thread, disposable client, without
+reopening Zed. Agent without the capability (or refusing) and thread open in
+Zed: fallback, the shim hands the title to Zed directly (synthetic
+`session_info_update`) — Zed's database carries it, the agent ignores it.
+Answer: updated `threads`, the title overlaid until Zed's index catches up.
+Empty title ⇒ ignored; closed thread the agent cannot name ⇒ `error`
+`capability_missing`.
 
 ### `delete_thread`
 ```ts
@@ -414,7 +417,7 @@ type ThreadSummary = {
   waiting?: boolean         // a permission or a question awaits an answer
   state: 'live' | 'closed' | 'unknown'
   projectOpen?: boolean | null // thread's project open in a Zed window; null: unknown
-  canRename?: boolean       // the agent supports `session/set_title`; absent: unknown, the PWA tries and discovers
+  canRename?: boolean       // the agent supports `session/set_title`, or its thread is open in Zed (fallback); absent: unknown, the PWA tries and discovers
   canDelete?: boolean       // the agent supports `session/delete`; same rule
 }
 ```
@@ -661,7 +664,7 @@ offering a setting. An older machine does not send this message.
 | `new_thread_failed` | Zed did not open a session | “Failed to Launch” callout on the creation screen (`#/new/<machine>`): Retry, copy, close |
 | `new_project_failed` | project folder not created or not opened | message shown in the "new project" modal |
 | `not_zra_thread` | closed thread of an agent without a ZRA entry: Zed would reopen it without a shim | toast, read-only |
-| `capability_missing` | the agent does not support the requested ACP method (`session/set_title`, `session/delete`) | toast; the button is hidden when the capability is known |
+| `capability_missing` | the agent does not support the requested ACP method (`session/delete`; `session/set_title` has a fallback when the thread is open in Zed, only renaming a closed thread fails) | toast; the button is hidden when the capability is known |
 | `prompt_refused` | the agent refused the injected prompt (`auto` mode, before the keyboard fallback) | toast |
 | `zed_control_failed` | Zed control (CLI, keyboard) failed or timed out | toast |
 | `internal_error` | unexpected daemon error on this message | toast |

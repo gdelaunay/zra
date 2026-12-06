@@ -21,9 +21,9 @@ Zed  ──stdio──►  zra-shim  ──stdio──►  agent ACP
 3. **stdout est sacré.** C'est le canal ACP : le journal part sur stderr, que
    Zed collecte de toute façon (`log.js`).
 
-## Les deux entorses au relai intégral
+## Les entorses au relai intégral
 
-Elles sont locales, assumées, et toutes deux dans `acp.js` :
+Elles sont locales, assumées, et toutes dans `acp.js` :
 
 | Trame avalée | Pourquoi |
 |---|---|
@@ -32,6 +32,11 @@ Elles sont locales, assumées, et toutes deux dans `acp.js` :
 
 L'espace d'`id` `zra-N` est textuel : collision impossible avec la numérotation
 de Zed, même si elle utilise les mêmes entiers.
+
+À l'inverse, deux trames partent vers Zed **sans venir de l'agent** :
+`user_message_chunk` (message du mobile) et `session_info_update` (titre de
+repli ou renommage, quand l'agent ne sait pas `session/set_title`). Elles sont
+marquées `_meta.zra.synthetic` et décrites dans `docs/fr/acp.md`.
 
 ## Fichiers
 

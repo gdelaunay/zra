@@ -8,7 +8,7 @@ Index de la documentation technique et des commandes de ZRA.
 
 | Page | Contenu |
 |---|---|
-| [`deploy.md`](deploy.md) | Mise en service : installation (archive avec tray ou CLI), réseau local, relais HTTPS, VPN, démarrage automatique, dépannage |
+| [`deploy.md`](deploy.md) | Mise en service : installation (exe standalone ou CLI), réseau local, relais HTTPS, VPN, démarrage automatique, dépannage |
 | [`architecture.md`](architecture.md) | Vue d'ensemble : composants, modes poste et relais, échanges, flux de données, emplacements sur disque, fragilités et décisions |
 | [`tray.md`](tray.md) | `zra-tray` : binaire natif, modes poste et relais, onboarding, console de gestion, mises à jour, self-install et désinstallation |
 | [`daemon.md`](daemon.md) | `zra-daemon` : serveur du poste, index des threads, canal `/shim`, pilotage clavier de Zed |

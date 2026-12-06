@@ -141,7 +141,7 @@ export async function startDaemon(config) {
     onCaps: (agentId, caps) => ops.noteCaps(agentId, caps),
   })
 
-  ops.bind({ threads, shims, host, loader })
+  ops.bind({ threads, shims, host, loader, states })
   // Un shim connecté annonce les capacités de son agent : le gating en profite.
   shims.on('change', ({ added }) => {
     if (!added) return
@@ -150,6 +150,8 @@ export async function startDaemon(config) {
   })
   // L'index a rattrapé un titre superposé (ou Zed a renommé) : on le retire.
   threads.on('change', () => ops.reconcile())
+  // Fin de tour : un titre de repli en attente peut être injecté (`thread-ops.js`).
+  states.on('change', (threadId) => ops.noteStatesChange(threadId))
 
   // Pilotage de la fenêtre Zed : ouvrir une session, rouvrir un thread, backend
   // `uia`. `zedControl.runner` sert aux tests. Le backend clavier est résolu ici

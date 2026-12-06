@@ -300,13 +300,19 @@ export class Hub {
 
     // Thread vivant : tout ce que l'agent a émis est passé par le shim, donc
     // par le ring buffer. On le rend tel quel plutôt que de lancer une seconde
-    // instance de l'agent sur une session que Zed tient déjà ouverte.
-    if (this.shims.hasSession(thread.sessionId) && this.covers(thread.sessionId)) {
+    // instance de l'agent sur une session que Zed tient déjà ouverte — même si
+    // le ring n'en a pas toute l'histoire (thread ouvert avant le daemon, ring
+    // évicté par une longue génération) : un extrait récent marqué incomplet
+    // vaut mieux qu'une relecture qui relance l'agent en pleine génération et
+    // renvoie son replay entier à chaque reconnexion (clignotement « hors
+    // ligne » vu en 0.6.0 : trame démesurée, gel du client, reconnexion, et
+    // cache de relecture invalidé par un `updated_at` qui bouge).
+    if (this.shims.hasSession(thread.sessionId)) {
       const events = this.rings.read(threadId)
       conn.send({
         type: 'history', threadId,
         updates: events.map((e) => e.update),
-        complete: !this.rings.truncated(threadId),
+        complete: this.covers(thread.sessionId) && !this.rings.truncated(threadId),
         until: this.rings.cursor(),
       })
       return
@@ -369,7 +375,11 @@ export class Hub {
 
     await this.inject(conn, msg.threadId, async () => {
       const blocks = await this.promptBlocks(thread, text)
-      return this.backend.send(msg.threadId, text, mode, { blocks })
+      const result = await this.backend.send(msg.threadId, text, mode, { blocks })
+      // Tous les agents ne nomment pas leur session : titre de repli, armé ici
+      // et injecté après le tour, si la base de Zed est restée vide (`thread-ops.js`).
+      this.ops?.armTitle?.(thread, blocks ?? text)
+      return result
     }, { prompt: text })
   }
 
@@ -819,9 +829,11 @@ export class Hub {
     return this.threads.threads.map((t) => {
       const out = { ...t }
       // Capacités connues seulement : absent = inconnu, la PWA tente et découvre.
+      // Le repli (`set_title_local`) vaut pour tout agent dont la session est
+      // ouverte dans Zed : le bouton reste donc offert (`thread-ops.js`).
       const caps = this.ops?.capsFor(t)
       if (caps) {
-        out.canRename = caps.title
+        out.canRename = caps.title || Boolean(t.sessionId && this.shims.hasSession(t.sessionId))
         out.canDelete = caps.delete
       }
       const a = this.activity.get(t.threadId)

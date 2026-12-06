@@ -369,6 +369,23 @@ test('set_title / delete_session : sans capacité annoncée, refus net (capabili
   await assert.rejects(() => bridge.deleteSession(zed.sessionId), (err) => err instanceof ShimError && err.code === 'capability_missing')
 })
 
+test('set_title_local : titre donné à Zed sans passer par l’agent, marqué synthétique', async (t) => {
+  const { bridge, zed } = await boot(t, { env: { ZRA_FAKE_NO_SESSION_CAPS: '1' } })
+  const before = zed.updates.length
+  assert.deepEqual(
+    await runCommand(bridge, { cmd: 'set_title_local', sessionId: zed.sessionId, title: '  Nommé par ZRA  ' }),
+    { title: 'Nommé par ZRA' },
+  )
+  // Le titre arrive à Zed comme un update ordinaire, marqué pour ne pas le
+  // confondre avec une publication de l'agent (docs/fr/acp.md).
+  await until(() => zed.updates.some((u) => u?.title === 'Nommé par ZRA'), { label: 'titre vers Zed' })
+  const sent = zed.updates.slice(before).find((u) => u?.title === 'Nommé par ZRA')
+  assert.equal(sent.sessionUpdate, 'session_info_update')
+  assert.deepEqual(sent._meta, { zra: { synthetic: true } })
+  // L'agent, lui, n'en sait rien : même sans capacité, rien ne lui est demandé.
+  await assert.rejects(() => bridge.setTitle(zed.sessionId, 'x'), (err) => err.code === 'capability_missing')
+})
+
 test('delete_session : coupe un tour en cours puis supprime la session côté agent', async (t) => {
   const { bridge, zed } = await boot(t)
   const turn = zed.prompt('lent: tour à couper')

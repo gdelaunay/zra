@@ -1,33 +1,28 @@
-// CI (release.yml) : attache le binaire zra-tray buildé à la release du tag,
-// sur la forge courante — Forgejo (API Gitea) ou GitHub (API REST + uploads).
+// CI (release.yml) : attache l'exe standalone (le seul asset de release,
+// construit par ci-package-app.mjs) à la release du tag, sur la forge
+// courante — Forgejo (API Gitea) ou GitHub (API REST + uploads).
 // Les deux fournissent le même contexte (GITHUB_SERVER_URL, GITHUB_REPOSITORY,
 // GITHUB_REF_NAME, GITHUB_TOKEN) ; c'est server_url qui départage.
 //
-//   node scripts/ci-release-asset.mjs --target x86_64-unknown-linux-gnu
-//   node scripts/ci-release-asset.mjs --target … --file dist/zra-….zip --name zra-….zip
+//   node scripts/ci-release-asset.mjs --file dist/zra-<version>-<cible>[.exe]
 //
-// --file/--name : attacher un fichier quelconque (l'archive « app ») ; sans,
-// le binaire tray buildé pour --target (nom dérivé).
+// --name : nom d'asset explicite (défaut : le nom du fichier).
 //
 // Idempotent : release créée si absente (course entre jobs matrice gérée),
 // asset du même nom remplacé (re-run du tag). Outil de dev : français only.
 
 import { readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+import { basename, resolve } from 'node:path'
 
 const server = process.env.GITHUB_SERVER_URL || 'https://github.com'
 const repo = process.env.GITHUB_REPOSITORY
 const tag = process.env.GITHUB_REF_NAME
 const token = process.env.GITHUB_TOKEN
 const arg = (name) => { const i = process.argv.indexOf(name); return i > -1 ? process.argv[i + 1] : null }
-const target = arg('--target')
-const fileOverride = arg('--file')
+const file = arg('--file')
 const nameOverride = arg('--name')
-if (!repo || !tag || !token || !target) {
-  console.error('Contexte CI manquant (GITHUB_REPOSITORY, GITHUB_REF_NAME, GITHUB_TOKEN, --target).')
+if (!repo || !tag || !token || !file) {
+  console.error('Contexte CI manquant (GITHUB_REPOSITORY, GITHUB_REF_NAME, GITHUB_TOKEN, --file).')
   process.exit(1)
 }
 
@@ -37,9 +32,8 @@ const headers = {
   authorization: github ? `Bearer ${token}` : `token ${token}`,
   accept: 'application/json',
 }
-const exe = target.includes('windows') ? '.exe' : ''
-const asset = nameOverride || `zra-tray-${target}${exe}`
-const binary = fileOverride ? resolve(fileOverride) : join(ROOT, 'zra-tray', 'target', target, 'release', `zra-tray${exe}`)
+const asset = nameOverride || basename(file)
+const binary = resolve(file)
 
 async function api(path, options = {}) {
   const res = await fetch(`${base}${path}`, { ...options, headers: { ...headers, ...options.headers } })

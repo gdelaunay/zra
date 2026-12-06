@@ -313,7 +313,8 @@ export function fullTurn(prompt) {
       '2. Tri sur `updated_at DESC`, comme le sidebar.\n' +
       '3. `title_override` prend le pas sur `title`.\n\n' +
       '```js\nconst db = new DatabaseSync(`file:${dbPath}?mode=ro`, { readOnly: true })\n```\n\n' +
-      'Les trois tests passent.\n', 5400),
+      'Les trois tests passent.\n\n' +
+      '![Aperçu du panneau](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAYCAIAAAAUMWhjAAABDElEQVR4nLXQx0EQABAAwesJFZUsklSiAipBck4CEgUEydDAFre98LgaroF5TDTgG3yHzdiGH7ALe/EzDuAwfsNx/IlTOIPzuISruIHbuIt/8AhP8Rwv8Rrv8BFTjtf4FpuwFTvwI/bgJ+zHIfyKY/gDJ/EXzuEiruA6buFv3MdDPMEz/If/8RYf8BlTjkZ8jy3Yjp3YjX34BQdxBEfxO07gNM7iAi7jGm7iDu7hAR7jX7zAK7zBe3zCV5hy1OWkHHU5KUddTspRl5Ny1OWkHHU5KUddTspRl5Ny1OWkHHU5KUddTspRl5Ny1OWkHHU5KUddTspRl5Ny1OWkHHU5KUddTspRl5Ny1OWk/AJ87H0Mb6lwVQAAAABJRU5ErkJggg==)\n', 5400),
     { at: 6200, update: usage(31_842, 1_000_000, 0.0873) },
     { at: 6250, update: sessionInfo("Refactor du lecteur d'index en lecture seule") },
   ]

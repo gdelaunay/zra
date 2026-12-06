@@ -100,6 +100,14 @@ newline, paste is plain text, and the field grows up to 40% of the screen:
   **chip** serialized `[@name](file:///…)`, converted to ACP blocks by the
   daemon on send (`docs/en/acp.md`, path guard `protocol.md` §9).
 
+A thread's feed is **windowed** (`vfeed.js`, like Zed's `ListState`): past
+60 entries, only those near the viewport (± 2 screens) stay mounted in the
+DOM, the others weigh only by their height (measured on first pass, spacers
+between mounted zones); the last 2 entries stay always mounted — streaming
+writes at the end. Scroll is anchored to content when measurement replaces
+estimation: nothing jumps under your eyes. An ordinary thread (≤ 60 entries)
+keeps the historic rendering, with no virtual layer.
+
 ## Contract with the daemon
 
 → **`docs/en/protocol.md`**: full contract, message by message, with the
@@ -209,10 +217,11 @@ into `icons/` from a single source by
 | `favicon-32.png` | favicon fallback (Safari), dark background |
 | `apple-touch-icon.png` | iOS home screen, full background |
 | `icon-192.png` | manifest `any` (launcher fallback), rounded dark background, mark in the safe zone |
-| `icon-maskable.png` | manifest `maskable`, mark within the safe zone |
+| `icon-maskable.png` | manifest `maskable`, mark within Android's guaranteed circle (Ø 66 dp on the adaptive icon's 108 dp canvas, stricter than the Ø 80% web circle) |
 | `badge.png` / `badge.svg` | notification badge (mobile status bar), white silhouette |
 | `tray.png` | system tray (embedded in `zra-tray`): dark variant, color on transparent |
 | `tray-light.png` | system tray: light variant, color on transparent |
+| `zra-tray.ico` (in `zra-tray/`) | Windows exe file icon (Explorer, Start menu shortcut), Win32 resource embedded by `build.rs` (`winresource`) |
 
 Gruvbox colors: neutral `#ebdbb2`, accent `#b8bb26` (dark) / `#98971a`
 (light). The tray picks its variant from the Windows taskbar theme

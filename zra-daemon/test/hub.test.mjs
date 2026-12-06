@@ -930,6 +930,21 @@ test('load_history d’un thread vivant au ring évicté : complete false', asyn
   assert.deepEqual(conn.last().updates.map((u) => u.n), [3, 4], 'seulement ce que le ring a gardé')
 })
 
+test('load_history d’un thread vivant non couvert (ouvert avant le daemon) : le ring, pas la relecture', async () => {
+  // Vu en 0.6.0 (poste fractal) : la relecture relançait une seconde instance
+  // de l’agent sur une session que Zed tenait en pleine génération, et renvoyait
+  // son replay entier à chaque reconnexion — trame démesurée, gel du client,
+  // clignotement « hors ligne ».
+  const ctx = boot({ covers: () => false, loader: { load: async () => { throw new Error('ne doit pas être appelé') } } })
+  ctx.shims.register({ shimId: 'shim-1', agentId: 'claude-zra', sessions: ['sess-a'] })
+  ctx.hub.publish(A, { n: 'direct' })
+  const until = ctx.rings.cursor()
+  const conn = pairedClient(ctx)
+  conn.emit('message', { type: 'load_history', threadId: A })
+  await tick()
+  assert.deepEqual(conn.last(), { type: 'history', threadId: A, updates: [{ n: 'direct' }], complete: false, until })
+})
+
 test('load_history d’un thread fermé passe par la relecture, avec son until', async () => {
   const calls = []
   const ctx = boot({

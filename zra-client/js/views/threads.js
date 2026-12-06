@@ -325,6 +325,8 @@ function wireMachineLongPress(head, id) {
   let y0 = 0
   const clear = () => { if (timer) { clearTimeout(timer); timer = null } }
   head.addEventListener('pointerdown', (ev) => {
+    // Idem wireLongPress : l'aval ne vaut que pour le geste qui a déclenché l'appui long.
+    suppressClick = false
     x0 = ev.clientX
     y0 = ev.clientY
     clear()
@@ -526,6 +528,9 @@ function wireLongPress(row, k) {
   let y0 = 0
   const clear = () => { if (timer) { clearTimeout(timer); timer = null } }
   row.addEventListener('pointerdown', (ev) => {
+    // Nouveau geste : l'appui long n'a produit aucun click (Android/iOS),
+    // l'aval du geste précédent ne doit pas gober celui-ci.
+    suppressClick = false
     x0 = ev.clientX
     y0 = ev.clientY
     clear()

@@ -154,36 +154,43 @@ HTTP éphémère dans le binaire, coupé une fois le setup fini. Pas de webview
 
 ## Distribution : trajectoire A → C
 
-- **MVP (0.6) — le tray seul** : `npm run setup` propose de télécharger le
-  binaire prébuild (releases Forgejo ou GitHub) dans `.zra/bin/` —
-  optionnel, oui/non/jamais comme ci-dessus ; il pilote le daemon du repo
-  cloné. Flux dev inchangé, versions tray/daemon cohérentes (même repo).
-- **Cible — l'archive « app » par plateforme** (option C) :
-
-  ```
-  zra-<version>-<plateforme>.zip
-   ├── zra-tray(.exe)     ← point d'entrée unique, deux modes (poste/relais) :
-   │                        onboarding au 1er lancement selon le mode, puis
-   │                        supervision ; updates via les releases
-   └── app/               ← daemon + client + shim + relay + package.json,
-                            même version que le tray
-  ```
+- **MVP (0.6) — le tray seul** : `npm run setup` proposait de télécharger le
+  binaire prébuild dans `.zra/bin/` (option oui/non/jamais). Supprimé avec le
+  standalone : gadget superflu — le contributeur a `npm run tray`, le grand
+  public a l'exe standalone, et l'asset « tray seul » était un piège (exe nu
+  sans `app/` → erreur « Racine ZRA introuvable »).
+- **Cible — l'exe standalone par plateforme** (réalisé) : un seul fichier,
+  l'archive « app » embarquée dans le binaire
+  (`[exe][zip][taille u64 LE][ZRASTB01]`, assemblé par
+  `scripts/ci-package-app.mjs`, lu par `standalone.rs`). **Pas de mode
+  portable** : la config doit vivre dans le dossier utilisateur et l'exe nu
+  ne trouverait pas `app/` — l'installation est la seule vie, faite par le
+  stub. Instance déjà installée → la lancer telle quelle — ou **re-run =
+  upgrade** si la version embarquée est plus récente : posée en pending
+  (même mécanique que l'update 5.4, `pose_pending`), appliquée tout de suite
+  si aucune instance ne vit (verrou libre), sinon à l'arrêt du tray ou depuis
+  la console.
+  Sinon → extraction **directe à l'emplacement d'installation** (racine du
+  zip ignorée), lancement de la copie installée ; l'onboarding qui suit
+  configure et pose raccourci + clé d'applications. Plus de zip à extraire,
+  plus d'asset piégé, plus d'état « layout app non installé ».
 
   Le tray prend `app/` pour racine (`discover()` vise `app/zra-daemon/`) :
   le code y vit, partagé avec le daemon (config.js : ROOT = parent de
   zra-daemon/). `package.json` est embarqué — le daemon y lit sa version.
-  **Deux emplacements de données** (layout installé) : la config (réglages
-  `zra.config.json`/`tray.json` + données précieuses : appairage, abonnements,
-  certs, garde éveillé) vit dans le dossier config utilisateur
+  **Deux emplacements de données** : la config (réglages
+  `zra.config.json`/`tray.json` + données précieuses : appairage,
+  abonnements, certs, garde éveillé) vit dans le dossier config utilisateur
   (`%APPDATA%\zra` / `~/.config/zra`), hors de `app/` ; le `.zra` jetable
-  (journaux, verrou, updates, bin) reste dans `app/`. Portable/dépôt : tout à
-  la racine. Les updates (5.4) remplacent le code ; la config est hors zone
-  swappée (préservée), le `.zra` jetable est skippé par le merge.
+  (journaux, verrou, updates, bin) reste dans `app/`. Dépôt cloné : tout à
+  la racine. Les updates (5.4) téléchargent l'exe standalone et remplacent
+  le code ; la config est hors zone swappée (préservée), le `.zra` jetable
+  est skippé par le merge.
 
-  Double-clic sur le poste, ça marche. Sur le homelab : la **même archive**,
-  extraite, lancée en mode relais — l'unité systemd du relais pointe vers le
-  binaire (générée par lui, plus de copier-coller depuis la doc). Une archive
-  = une version : le relais sert la PWA, client/daemon/relais cohérents par
+  Double-clic sur le poste, ça marche. Sur le homelab : le **même exe**,
+  lancé en mode relais — l'unité systemd du relais pointe vers le binaire
+  (générée par lui, plus de copier-coller depuis la doc). Un exe = une
+  version : le relais sert la PWA, client/daemon/relais cohérents par
   construction. `npm` reste le chemin des contributeurs.
 - **Cycle de vie complet, le tray est le seul gestionnaire de ZRA** pour le
   grand public. La page d'onboarding, réutilisée en mode « installé », sert
@@ -227,47 +234,40 @@ HTTP éphémère dans le binaire, coupé une fois le setup fini. Pas de webview
 - Écarté : tirer le repo git à l'installation (git requis, fragile hors-ligne,
   découplage des versions). Artefacts versionnés uniquement.
 
-## Installation sur le poste : self-install par le tray
+## Installation sur le poste : par le stub standalone
 
-Le zip est le produit : lancé tel quel il tourne en **portable** ; sur choix
-de l'utilisateur il s'**auto-installe** dans un emplacement fixe. Pas
-d'installeur tiers (Inno Setup, MSI) — le tray fait tout, l'emplacement fixe
-tue le piège « dossier déplacé → chemins absolus périmés » du portable.
+L'exe standalone est le produit : il **installe** — extraction directe de
+son archive à l'emplacement fixe, puis lancement de la copie installée.
+Pas d'installeur tiers (Inno Setup, MSI), pas de mode portable : la config
+doit vivre dans le dossier utilisateur et l'exe nu ne trouverait pas
+`app/` — l'installation est la seule vie (0.7).
 
 - **Emplacements cibles** : `%LOCALAPPDATA%\Programs\zra` (Windows, convention
   VS Code, sans élévation) ; `~/.local/share/zra` (Linux). Détection de l'état
   « installé » : le tray tourne-t-il depuis là ?
-- **Onboarding (1er lancement)** : option « Installer sur ce poste » **cochée
-  par défaut, visible** dans la liste principale (pas repliée avec les
-  réglages avancés) — c'est une décision de distribution, pas un détail
-  technique. Ligne d'explication : emplacement cible + désinstallable
-  proprement. Décocher = rester portable.
-- **Portable choisi** : mémorisé (même pattern que le « jamais » du
-  téléchargement tray, `.zra/setup.json`). Aux runs suivants, simple bouton
-  « Installer sur ce poste » dans la console/réglages. Installable à tout
-  moment.
-- **Installé** : le bouton disparaît. **Pas de retour arrière** (pas de toggle
-  bi-directionnel) — la sortie est la désinstallation classique ci-dessus.
-- **La copie** : un exe Windows vivant est verrouillé, il ne peut pas se
-  déplacer lui-même. Dance : copier `zra-tray(.exe)` + `app/` vers la cible →
-  lancer la copie → l'originale se ferme. Pas d'exe helper dédié (sur-ingénierie).
-  Le code va dans `app/` (sans `.zra` ni `zra.config.json`) ; la config et les
-  données précieuses vont dans le dossier config utilisateur (le jetable est
-  régénéré au runtime). TLS en chemins relatifs : rien à recalibrer.
-- **Après migration, recâbler les chemins absolus** : `setup install apply`
-  (preload Zed, entrées agents) + `service install --apply` (autostart) — le
-  tray spawn déjà ces scripts en non interactif. Sans ça, l'app installée ne
-  pilote plus Zed.
-- **Raccourci Menu Démarrer** (+ clé HKCU « Applications installées », déjà
-  prévue ci-dessus) posés à l'installation ; sous Linux, `.desktop` et unité
-  systemd `--user` via le backend service existant.
-- **Cas limite** : une copie portable relancée alors qu'une instance installée
-  existe → détecter et proposer de lancer l'installée (single-instance), pas
-  deux vies parallèles.
-- **Évolution possible (autre chantier)** : un exe unique embarquant `app/`
-  (`include_dir`/`rust-embed`), extrait à l'exécution vers l'emplacement
-  d'install ou un cache portable. Node reste prérequis système. Le zip
-  actuel est plus simple et déjà produit par la CI.
+- **Instance déjà installée** : la lancer telle quelle (message au journal,
+  pas deux vies parallèles) — sauf version embarquée plus récente
+  (**re-run = upgrade**) : posée en pending via `pose_pending`, appliquée
+  tout de suite si le verrou du tray est libre, sinon à son arrêt ou depuis
+  la console. Même canal que l'auto-update, un seul mécanisme de swap.
+- **Onboarding (1er lancement)** : l'installation est déjà faite par le stub
+  quand il tourne ; la page affiche une ligne d'information « Installé sur ce
+  poste » (emplacement, désinstallable proprement) — pas de choix, pas de
+  case. Raccourci Menu Démarrer et clé HKCU « Applications installées »
+  posés ici ; sous Linux, `.desktop` et unité systemd `--user` via le
+  backend service existant.
+- **Pas de retour arrière** (pas de toggle bi-directionnel) — la sortie est
+  la désinstallation classique ci-dessus. La console affiche l'emplacement,
+  plus de bouton « Installer sur ce poste » : l'état « layout app non
+  installé » ne peut plus exister.
+- **L'extraction** : dans un dossier temporaire voisin puis renommage —
+  deux lancements concurrents, le perdant voit la cible complète et passe ;
+  racine du zip ignorée (la cible EST l'emplacement), backslashes
+  Compress-Archive tolérés.
+- **Évolution possible (autre chantier)** : embarquer `app/` via
+  `include_dir`/`rust-embed` plutôt que le zip concaténé. Node reste
+  prérequis système. Le zip embarqué est plus simple et déjà produit par
+  la CI.
 
 ## Noté pour après le MVP
 
@@ -361,8 +361,10 @@ tue le piège « dossier déplacé → chemins absolus périmés » du portable.
      arrière). Cas limite : portable relancé avec instance installée →
      lancement de l'installée (layout app seulement, le dev dépôt n'est pas
      détourné).
+     *(0.7 : remplacé par l'installation par le stub standalone — plus de
+     portable ni de copie, la case et le bouton disparaissent.)*
    Le test CI (étape 3) est fait via le tag `v0.6.0-dev` (même pipeline que
-   l'étape 5) ; `offerTrayDownload` au setup reste à tester.
+   l'étape 5).
 
 ## Reprise (handoff)
 
@@ -383,8 +385,9 @@ XWayland affiché sous Wayland, sonde pare-feu ufw/firewalld (`listen-test.mjs`)
 **CI/release** : vérifiée sur les deux forges (tag `v0.6.0-dev`, runners
 Forgejo p350 `ubuntu-latest` + Dell `windows-latest`, GitHub hébergés sur le
 miroir ; release + 4 assets attachés des deux côtés).
-`offerTrayDownload` au setup (flux contributeur) reste à tester ; release
-et tag de test à nettoyer avant la vraie `v0.6.0`.
+`offerTrayDownload` au setup (flux contributeur) a été supprimé avec
+l'exe standalone (l'asset nu disparaît) ; release et tag de test à nettoyer
+avant la vraie `v0.6.0`.
 
 **État machine** : rustup dans `~/.cargo/bin` (profil minimal, MSVC VS2022) ;
 `npm run tray` = dev. La tâche planifiée pointe encore vers PowerShell

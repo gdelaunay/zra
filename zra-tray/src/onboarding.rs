@@ -39,9 +39,6 @@ struct DonePayload {
     tls_cert: Option<String>,
     #[serde(default)]
     tls_key: Option<String>,
-    /// Self-install (5.7) : coché par défaut dans la page, layout app only.
-    #[serde(default)]
-    install: bool,
 }
 
 fn json_response(body: String) -> Response<std::io::Cursor<Vec<u8>>> {
@@ -92,12 +89,6 @@ pub fn run(paths: &Paths) -> TrayConfig {
                 let mut info = info;
                 info["appLayout"] = serde_json::json!(update::is_app_layout(paths));
                 info["installTarget"] = serde_json::json!(install::target().map(|p| crate::config::display_path(&p.to_string_lossy())));
-                // Portable mémorisé (setup.json) : la case « installer » est
-                // décochée par défaut au lieu de re-proposer l'installation.
-                info["portable"] = serde_json::json!(std::fs::read_to_string(paths.config_zra.join("setup.json"))
-                    .ok().and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-                    .and_then(|v| v.get("portable").and_then(serde_json::Value::as_bool))
-                    .unwrap_or(false));
                 json_response(info.to_string())
             }
             (Method::Post, "/check") => {
@@ -196,29 +187,13 @@ pub fn run(paths: &Paths) -> TrayConfig {
                     ));
                     continue;
                 }
-                // Self-install (5.7) : copier exe + app/ vers l'emplacement
-                // fixe, puis orchestrer DEPUIS LA CIBLE (chemins absolus).
-                // `.zra/` et zra.config.json voyagent dans app/ : rien à
-                // réécrire côté données. Portable choisi : mémorisé.
-                let want_install = payload.install
-                    && update::is_app_layout(paths)
-                    && !install::is_installed();
-                let (work_paths, install_target) = if want_install {
-                    match install::copy_to_target(paths) {
-                        Ok(t) => (Paths::from_root(t.join("app")), Some(t)),
-                        Err(e) => {
-                            let _ = request.respond(json_response(
-                                serde_json::json!({ "ok": false, "error": tr!("Installation impossible : {0}", e) }).to_string(),
-                            ));
-                            continue;
-                        }
-                    }
-                } else {
-                    if !payload.install {
-                        install::remember_portable(paths);
-                    }
-                    (Paths::from_root(paths.root.clone()), None)
-                };
+                // Installation (standalone, 0.7) : le stub a déjà extrait
+                // l'archive à l'emplacement fixe — l'exe courant EST la copie
+                // installée. L'orchestration tourne en place (chemins absolus
+                // corrects dès le départ) ; raccourci et clé d'applications
+                // sont posés ici. Layout dépôt : contributeur, rien de tout ça.
+                let installed_here = update::is_app_layout(paths) && install::is_installed();
+                let install_target = if installed_here { install::target() } else { None };
                 // Orchestration (poste) : câblage Zed, autostart, XWayland — les
                 // scripts Node en non interactif, la page a collecté les choix.
                 let mut steps: Vec<orchestrate::Step> = Vec::new();
@@ -229,14 +204,14 @@ pub fn run(paths: &Paths) -> TrayConfig {
                             args.push("--agent".to_string());
                             args.push(a.clone());
                         }
-                        steps.push(orchestrate::run_script(&work_paths, &cfg.node, &tr!("Agents Zed"), "setup.mjs", &args));
+                        steps.push(orchestrate::run_script(paths, &cfg.node, &tr!("Agents Zed"), "setup.mjs", &args));
                     }
                     if payload.autostart {
-                        steps.push(orchestrate::run_script(&work_paths, &cfg.node, &tr!("Démarrage automatique"), "service.mjs",
+                        steps.push(orchestrate::run_script(paths, &cfg.node, &tr!("Démarrage automatique"), "service.mjs",
                             &["install".to_string(), "--apply".to_string()]));
                     }
                     if payload.xwayland {
-                        steps.push(orchestrate::run_script(&work_paths, &cfg.node, &tr!("Zed sous XWayland"), "setup.mjs",
+                        steps.push(orchestrate::run_script(paths, &cfg.node, &tr!("Zed sous XWayland"), "setup.mjs",
                             &["xwayland".to_string(), "--apply".to_string()]));
                     }
                     // TLS du daemon : écrit dans zra.config.json (HTTPS) ou retiré
@@ -245,10 +220,10 @@ pub fn run(paths: &Paths) -> TrayConfig {
                         (Some(cert), Some(key)) => vec!["tls".to_string(), "--cert".to_string(), cert.clone(), "--key".to_string(), key.clone(), "--apply".to_string()],
                         _ => vec!["tls".to_string(), "--apply".to_string()],
                     };
-                    steps.push(orchestrate::run_script(&work_paths, &cfg.node, &tr!("TLS du daemon"), "setup.mjs", &tls_args));
+                    steps.push(orchestrate::run_script(paths, &cfg.node, &tr!("TLS du daemon"), "setup.mjs", &tls_args));
                 }
                 if let Some(t) = &install_target {
-                    steps.extend(install::shortcuts(t, crate::console::app_version(&work_paths)));
+                    steps.extend(install::shortcuts(t, crate::console::app_version(paths)));
                 }
                 let body = serde_json::json!({
                     "ok": true,
@@ -256,17 +231,8 @@ pub fn run(paths: &Paths) -> TrayConfig {
                     "installed": install_target.as_ref().map(|t| t.to_string_lossy().to_string()),
                 });
                 let _ = request.respond(json_response(body.to_string()));
-                if let Some(t) = install_target {
-                    // Lancer la copie installée, l'originale se ferme — pas
-                    // deux vies parallèles. Le supervisor portable n'est jamais
-                    // créé (onboarding::run ne rend pas la main).
-                    let exe = t.join(if cfg!(windows) { "zra-tray.exe" } else { "zra-tray" });
-                    if let Err(e) = install::launch(&exe, &t) {
-                        eprintln!("{}", tr!("[zra-tray] {0} — ouvrir ZRA depuis {1} manuellement.", e, t.display()));
-                    }
-                    let _ = std::fs::remove_file(&url_file);
-                    std::process::exit(0);
-                }
+                // La copie installée EST le processus courant : pas de relance,
+                // pas de sortie — le tray continue sa vie normale.
                 let _ = std::fs::remove_file(&url_file);
                 let _ = tx.send(cfg);
                 break;

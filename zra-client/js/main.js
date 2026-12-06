@@ -125,6 +125,17 @@ async function boot() {
     )
   })
 
+  // Image du markdown qui ne charge pas (URL externe coupée, base64 invalide) :
+  // remplacée par un lien vers sa source, ou par son texte de remplacement —
+  // coupé pour une data URI. L'événement `error` ne bulle pas : écoute en capture.
+  document.addEventListener('error', (ev) => {
+    const img = ev.target
+    if (!(img instanceof HTMLImageElement) || !img.classList.contains('md-img')) return
+    const src = img.getAttribute('src') || ''
+    if (/^https?:\/\//i.test(src)) img.replaceWith(h('a', { href: src, target: '_blank', rel: 'noreferrer', text: img.alt || src }))
+    else img.replaceWith(h('span.muted', { text: img.alt || src.slice(0, 200) }))
+  }, { capture: true })
+
   // Scrollbar auto-masquée comme Zed : révélée au scroll, retirée après 1 s
   // de repos (le fondu est en CSS). Capture : l'événement scroll ne bulle pas.
   // Les éléments marqués sbGestures (fil du thread) se révèlent sur geste :

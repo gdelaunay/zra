@@ -188,6 +188,46 @@ test('new_thread : Zed écrit la ligne sans session_id, on la rattache', async (
   assert.ok(ctx.logs.some((l) => l.includes('rattaché à sess-7')), 'le rattachement est journalisé')
 })
 
+test('new_thread : le brouillon n’est rattaché qu’à une session ouverte dans le projet demandé', async () => {
+  // Vu en 0.6.0 (PWA servie par le relais) : pendant que la CLI ramenait la
+  // fenêtre du projet, une session neuve du même agent apparaissait ailleurs —
+  // le brouillon était rattaché à elle : faux rattachement et avertissement trompeur.
+  const ctx = boot({ timeoutMs: 5000 })
+  const job = ctx.control.newThread('claude-zra', { folderPaths: ['C:/proj/zra'] })
+  await tick()
+  ctx.shims.register({ shimId: 's1', agentId: 'claude-acp', sessions: [] })
+
+  // Session neuve dans un autre projet pendant l’attente : pas de rattachement.
+  announce(ctx, { shimId: 's1', sessionId: 'sess-autre', source: 'new', cwd: 'C:/pp-toolkit' })
+  ctx.threads.add({ threadId: 't-brouillon', sessionId: null, agentId: 'claude-zra' })
+  await new Promise((r) => setTimeout(r, 30))
+  assert.deepEqual(ctx.threads.bound, [], 'une session d’un autre projet ne rattache pas le brouillon')
+
+  // La session du projet demandé arrive enfin (casse et séparateurs différends).
+  announce(ctx, { shimId: 's1', sessionId: 'sess-bon', source: 'new', cwd: 'c:\\PROJ\\zra\\' })
+  const found = await job
+  assert.equal(found.thread.threadId, 't-brouillon')
+  assert.equal(found.thread.sessionId, 'sess-bon')
+  assert.equal(found.cwd, 'c:\\PROJ\\zra\\')
+  assert.deepEqual(ctx.threads.bound, [['t-brouillon', 'sess-bon']])
+})
+
+test('new_thread : session neuve ailleurs, jamais dans le projet demandé → timeout, sans rattachement', async () => {
+  const ctx = boot({ timeoutMs: 40 })
+  const job = ctx.control.newThread('claude-zra', { folderPaths: ['C:/proj/zra'] })
+  await tick()
+  ctx.shims.register({ shimId: 's1', agentId: 'claude-acp', sessions: [] })
+  announce(ctx, { shimId: 's1', sessionId: 'sess-x', source: 'new', cwd: 'C:/pp-toolkit' })
+  ctx.threads.add({ threadId: 't-brouillon', sessionId: null, agentId: 'claude-zra' })
+
+  await assert.rejects(() => job, (err) => {
+    assert.equal(err.code, 'new_thread_failed')
+    assert.match(err.message, /pas encore dans son index/)
+    return true
+  })
+  assert.deepEqual(ctx.threads.bound, [])
+})
+
 test('new_thread : une session rechargée (source load) ne passe pas pour une ouverture', async () => {
   const ctx = boot({ timeoutMs: 40 })
   ctx.shims.register({ shimId: 's1', agentId: 'claude-acp', sessions: ['sess-vieux'] })

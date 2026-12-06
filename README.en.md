@@ -18,6 +18,14 @@
 
 ---
 
+ZRA observes and injects directly into the ACP stream between Zed and the agent — no per-agent proprietary adapter, no recomputed diffs, and a **fail-open** relay that never blocks Zed. To create a session or reopen a closed thread, it drives the Zed window with the keyboard.
+
+- **Live stream and history**: messages, thoughts, tool calls, diffs, terminals, plans, `/` commands and `@` mentions — UI modeled after Zed's agent panel (8 Zed themes, French/English).
+- **Full control**: sending, message queue, interruption, mode and model selection, answering permissions and agent questions (`AskUserQuestion`), opening projects and threads, renaming and deleting.
+- **All Zed ACP agents**: Claude, Codex, Gemini, Qwen, Pi, OpenCode, Goose, Kimi… npx agents go through the shim via their original entry: all their threads, old ones included, are drivable.
+- **Multi-machine, direct or via relay**: instant switching between several machines over local Wi-Fi, through a VPN, or via `zra-relay` (a single HTTPS entry point on a homelab).
+- **Keep-awake and notifications**: prevents the machine from sleeping during an agent turn (or for a chosen duration); turn-end sound (Zed's "tu-dum") and Web Push notifications.
+    
 <div align="center">
 
 <img src="docs/assets/screenshots/machines.en.png" alt="Machines and projects" width="260" />
@@ -26,25 +34,19 @@
 
 </div>
 
-ZRA observes and injects directly into the ACP stream between Zed and the agent — no per-agent proprietary adapter, no recomputed diffs, and a **fail-open** relay that never blocks Zed. To create a session or reopen a closed thread, it drives the Zed window with the keyboard.
-
-- **Live stream and history**: messages, thoughts, tool calls, diffs, terminals, plans, `/` commands and `@` mentions — UI modeled after Zed's agent panel (8 Zed themes, French/English).
-- **Full control**: sending, message queue, interruption, mode and model selection, answering permissions and agent questions (`AskUserQuestion`), opening projects and threads, renaming and deleting.
-- **All Zed ACP agents**: Claude, Codex, Gemini, Qwen, Pi, OpenCode, Goose, Kimi… npx agents go through the shim via their original entry: all their threads, old ones included, are drivable.
-- **Multi-machine, direct or via relay**: instant switching between several machines over local Wi-Fi, through a VPN, or via `zra-relay` (a single HTTPS entry point on a homelab).
-- **Keep-awake and notifications**: prevents the machine from sleeping during an agent turn (or for a chosen duration); turn-end sound (Zed's "tu-dum") and Web Push notifications.
-
 ## Installation
 
 **Prerequisites**: [Zed](https://zed.dev) (native install — Flatpak/Snap not supported, see [`docs/en/limitations.md`](docs/en/limitations.md)), [Node.js](https://nodejs.org) ≥ 24. On Linux: `xdotool` (`sudo apt install xdotool`).
 
 ### From a release (recommended — Windows 11, Linux x64)
 
-1. Download and extract **`zra-<version>-<target>.zip`** from the releases ([Forgejo](https://forgejo.gdelaunay.fr/gdelaunay/zra/releases) or [GitHub](https://github.com/gdelaunay/zra/releases)).
-2. Launch **`zra-tray`**: the onboarding wizard opens in the browser, installs ZRA on the machine, wires Zed's agents, configures automatic startup, and shows the address and pairing code.
+1. Download **`zra-<version>-<target>.exe`** (Windows) / **`zra-<version>-<target>`** (Linux) from the releases ([Forgejo](https://forgejo.gdelaunay.fr/gdelaunay/zra/releases) or [GitHub](https://github.com/gdelaunay/zra/releases)): the "app" archive is embedded in the binary — a single file, nothing to extract.
+2. Launch the binary: it installs itself to its fixed location (`%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra`), then the onboarding wizard opens in the browser, wires Zed's agents, configures automatic startup, and shows the address and pairing code.
 3. On your phone (same Wi-Fi): open the displayed address (`http://192.168.x.x:7777`) and enter the 6-digit code.
 
-> **Relay mode (homelab)**: the same `zra-tray` binary lets you pick **Relay** mode to serve the PWA over HTTPS and relay to all your machines by their private IP ([`docs/en/deploy.md`](docs/en/deploy.md) §4.1).
+> No portable mode: the config lives in the user folder, the exe only installs and launches. Re-running a newer exe upgrades the installation (immediately when the tray isn't running, otherwise at its quit or from the console); same version, it just launches the installed instance. No bare "tray" binary either: a bare exe wouldn't find `app/`.
+
+> **Relay mode (homelab)**: the same binary lets you pick **Relay** mode to serve the PWA over HTTPS and relay to all your machines by their private IP ([`docs/en/deploy.md`](docs/en/deploy.md) §4.1).
 
 ### From source (CLI)
 
@@ -63,7 +65,7 @@ Full setup guide (Windows firewall, Wayland, VPN, HTTPS relay, certificates, uni
 - **Mandatory pairing outside loopback**: single-use 6-digit code, locked after 10 failures; tokens stored hashed in `.zra/auth.json`.
 - **Restricted network listening**: never `0.0.0.0`, never on a network marked "Public" by Windows (on Linux, restrict with `lanCidrs` in `zra.config.json`). Local HTTP traffic is plain text; away from home, use a VPN or `zra-relay` over HTTPS ([`docs/en/deploy.md`](docs/en/deploy.md) §3–4).
 - **Zed keyboard control**: enabled by default (warned at startup, checks the foreground window). Can be disabled with `"zedControl": { "enabled": false }` in `zra.config.json` (disables the "+" and reopening closed threads).
-- **On-disk footprint**: settings and paired devices in `%APPDATA%\zra` / `~/.config/zra` (or `.zra/` in portable/repo layout); Zed backups in `.zra/backups/`; **every prompt sent from the phone** is logged in plain text in `.zra/injections.log` (rotated at 5 MB).
+- **On-disk footprint**: settings and paired devices in `%APPDATA%\zra` / `~/.config/zra`; installation in `%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra` (cloned repo: local `.zra/`); Zed backups in `.zra/backups/`; **every prompt sent from the phone** is logged in plain text in `.zra/injections.log` (rotated at 5 MB).
 
 ## Documentation
 

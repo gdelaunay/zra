@@ -13,7 +13,7 @@
 //                   elicitation_resolved · elicitation_expired · notice · ack
 //   daemon → shim   cmd { id, cmd: prompt|cancel|set_option|
 //                                 respond_permission|respond_elicitation|cancel_queued|
-//                                 set_title|delete_session }
+//                                 set_title|set_title_local|delete_session }
 
 import { tr } from '../zra-daemon/i18n.js'
 

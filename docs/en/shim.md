@@ -21,9 +21,9 @@ Zed  ──stdio──►  zra-shim  ──stdio──►  ACP agent
 3. **stdout is sacred.** It is the ACP channel: the log goes to stderr, which
    Zed collects anyway (`log.js`).
 
-## The two exceptions to the full relay
+## The exceptions to the full relay
 
-They are local, deliberate, and both in `acp.js`:
+They are local, deliberate, and all in `acp.js`:
 
 | Frame swallowed | Why |
 |---|---|
@@ -32,6 +32,11 @@ They are local, deliberate, and both in `acp.js`:
 
 The `zra-N` id space is textual: no possible collision with Zed's
 numbering, even if it uses the same integers.
+
+Conversely, two frames go to Zed **without coming from the agent**:
+`user_message_chunk` (message from the phone) and `session_info_update`
+(fallback title or rename, when the agent cannot handle `session/set_title`).
+They are tagged `_meta.zra.synthetic` and described in `docs/en/acp.md`.
 
 ## Files
 

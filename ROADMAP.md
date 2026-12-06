@@ -19,37 +19,21 @@ taggé** : une ou deux phrases de description du jalon + « See CHANGELOG.md »
 - **0.5.3 — tous les threads par le shim** (fait — entrée d'origine shimée par preload node, threads anciens compris ; voir `CHANGELOG.md`) ;
 - **0.5.4 — relais HTTPS** (fait — la PWA servie avec un relais, plus de proxy par poste ; voir `CHANGELOG.md`) ;
 - **0.6 — `zra-tray`** (fait — tray natif deux modes, distribution binaire, tests réels sur les quatre plateformes ; voir `CHANGELOG.md`) ;
-- **0.6.1** : icône de l'exe Windows, virtualisation du fil de thread ; occasion du test update de bout en bout.
+- **0.6.1** : occasion du test update de bout en bout.
 
 ---
 
 ## Ouvert
 
-### Signature du binaire Windows
+### Distribution — accord utilisateur avant l'installation
 
-Non signé : SmartScreen « éditeur inconnu » au premier lancement
-(« Informations complémentaires → Exécuter quand même »). Piste future :
-SignPath Foundation (gratuit OSS) — la candidature exige une réputation
-démontrée, à faire quand le projet aura de la visibilité.
-
-### Distribution — exe standalone (piste, non planifié)
-
-Un seul fichier par plateforme : le tray avec l'archive app embarquée.
-Lancé tel quel → portable (extraction en cache/temp) ; « Installer sur ce
-poste » → self-install comme aujourd'hui. Supprime l'étape « extraire le
-zip » pour l'utilisateur moyen, et le piège de l'asset tray seul : un exe
-nu téléchargé depuis la release ne trouve pas `app/` et sort en erreur
-(« Racine ZRA introuvable ») — l'asset existe pour le flux `setup`, pas
-pour le grand public. Piste technique : stub auto-extracteur Rust (crate
-`zip` déjà au projet).
-
-### Titres de threads non uniques (réouverture)
-
-La recette `openThread` filtre le sidebar de Zed par le titre du thread et ouvre le premier résultat : quand plusieurs threads partagent le même titre par défaut (« New Agent Thread », agents qui ne nomment pas leurs threads), un autre peut s'ouvrir (`docs/fr/limitations.md`). À étudier : comment s'assurer que chaque thread ait un titre unique (renommage ACP, suffixe ou autre piste) même pour les agents qui ne supportent pas `session/set_title`.
-
-### Nouveau thread : avertissement « Session ouverte dans… » erroné
-
-Vu en 0.6.0 : thread créé depuis la PWA sur le projet `domofrance\Mailbot_Domofrance`. Côté Zed, le thread est bien créé dans ce projet (encore en « loading »), mais la PWA affiche le callout `zra/notice` « Session ouverte dans …\pp-toolkit, pas dans …\domofrance\Mailbot_Domofrance ». Le `cwd` vient de la session neuve vue par le shim (`ZedControl.newThread`, `zra-daemon/zed/control.js`) ; piste à vérifier : la ligne brouillon (sans `session_id`) est rattachée à la **dernière session neuve** de l'agent, qui peut être une autre session (pp-toolkit) que celle du thread encore en chargement — auquel cas le rattachement lui-même serait faux, pas seulement l'avertissement. Contexte : la commande de création a mis du temps à arriver dans Zed. L'attente (30 s, `zedControl.timeoutMs`) prend la première session neuve de l'agent, sans regarder son dossier : plus Zed tarde, plus une autre session a le temps de passer devant. Piste de correction : n'accepter qu'une session neuve dont le `cwd` correspond au projet demandé.
+Le stub écrit sur le disque sans accord explicite (extraction à
+l'emplacement fixe). Un dialog natif minimal sur ce chemin-là seulement
+(pas la redirection silencieuse, pas de frottement au lancement courant) :
+`MessageBoxW` via `windows-sys` (déjà au projet) sous Windows,
+`zenity`/`kdialog` en sous-processus sous Linux, repli « passer » en
+headless (le homelab sans X ne peut pas demander). Tests réels par
+plateforme à prévoir (mêmes postes que la validation tray 0.6).
 
 ---
 
@@ -62,19 +46,19 @@ install `v0.6.0` → `v0.6.1` → check → téléchargement → pending →
 application au restart (swap Windows, exec Linux réels) ; auto-update en
 arrière-plan (thread 24 h) sur une vraie installation.
 
-#### Icône de l'exe Windows
+### 0.7 — exe standalone, installation unique
 
-Aujourd'hui icône générique dans l'Explorateur — l'icône de fichier est
-une ressource Win32 embarquée à la compilation, distincte de l'icône tray
-posée au runtime. `zra-tray.ico` multi-tailles (16/32/48/256) généré par
-`gen-icons.mjs` (format ICO à entrées PNG, pas d'outil tiers), `build.rs`
-+ crate `winres`/`embed-resource` (garde `cfg(windows)`, `rc.exe` déjà sur
-le runner CI). Le raccourci Menu Démarrer du self-install en hérite.
-
-#### Virtualisation du fil de thread
-
-La PWA rend tous les messages du fil ; sur les grosses sessions, coût de
-rendu important. Zed a un lazy loading agressif du fil — sources
-`_upstream/zed` à consulter à l'implémentation (rendu de la fenêtre
-visible + chargement paresseux), référence `reference/zed-ui/` pour le
-comportement attendu.
+Un seul fichier par plateforme : le tray avec l'archive app embarquée (footer
+`ZRASTB01`), qui **installe** (extraction directe à l'emplacement fixe) puis
+lance la copie installée ; instance déjà installée → relance de celle-ci,
+ou **re-run = upgrade** si l'archive embarquée est plus récente (posée en
+pending — même mécanique que l'update 5.4 — appliquée tout de suite si
+aucune instance ne vit, sinon à l'arrêt du tray ou depuis la console).
+**Plus de mode portable** : la notion disparaît avec l'exe autoportant — la
+case d'installation à l'onboarding et le bouton « Installer sur ce poste » de
+la console aussi, l'état « layout app non installé » ne peut plus exister.
+Un seul asset de release par plateforme (plus de zip, plus de binaire nu) ;
+l'update télécharge l'exe standalone et relit son archive embarquée.
+Téléchargement optionnel du tray par `npm run setup` supprimé avec l'asset nu.
+Implémenté et testé en réel sur Windows (extraction à la cible, redirection,
+re-run upgrade de bout en bout) — en attente de release.

@@ -252,15 +252,24 @@ export class DaemonLink {
   /**
    * Retour au premier plan, réseau revenu, bouton « réessayer ». En ligne, on
    * vérifie que la connexion vit encore ; sinon, reconnexion immédiate.
-   * `reset` (bouton explicite seul) remet le backoff à zéro ; les événements
-   * automatiques le préservent — sinon chaque refocus relance une rafale.
+   * `reset` (premier plan, réseau, bouton) : le contexte réseau est neuf, le
+   * backoff repart de zéro et un handshake hérité de l'arrière-plan — gelé en
+   * `CONNECTING`, menant à rien — est coupé pour repartir tout de suite.
    */
   wake(reset = false) {
-    console.debug(`[link] ${this.id} : wake (état=${this.status})`)
+    console.debug(`[link] ${this.id} : wake (état=${this.status}, reset=${reset})`)
     if (this.status === 'online') return this.probe()
-    if (this.status === 'connecting') return
+    if (this.status === 'connecting' && !reset) return
     clearTimeout(this.retryTimer)
     if (reset) this.attempt = 0
+    if (this.ws) {
+      // Coupe le handshake gelé sans passer par `lost` : ses handlers sont
+      // détachés, la garde `ws !== this.ws` neutralise ses callbacks restants.
+      const ws = this.ws
+      this.ws = null
+      ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null
+      try { ws.close() } catch { /* déjà fermée */ }
+    }
     this.connect()
   }
 

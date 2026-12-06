@@ -162,6 +162,7 @@ export default {
   "Zed ouvre une session {0}…": "Zed is opening a {0} session…",
   "Appairage requis": "Pairing Required",
   "{0} doit être appairé depuis la liste des threads.": "{0} must be paired from the thread list.",
+  "Reconnexion à {0}…": "Reconnecting to {0}…",
   "{0} hors ligne": "{0} Offline",
   "Reconnexion automatique.": "Reconnecting automatically.",
   "Échec du lancement": "Failed to Launch",

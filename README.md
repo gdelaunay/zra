@@ -18,6 +18,14 @@
 
 ---
 
+ZRA observe et injecte directement dans le flux ACP entre Zed et l'agent — aucun adaptateur propriétaire par agent, aucun diff recalculé, relais **fail-open** qui ne bloque jamais Zed. Pour créer une session ou rouvrir un thread fermé, il pilote la fenêtre Zed au clavier.
+
+- **Fil en direct et historique** : messages, réflexions, appels d'outils, diffs, terminaux, plans, commandes `/` et mentions `@` — interface calquée sur le panneau agent de Zed (8 thèmes Zed, français/anglais).
+- **Contrôle complet** : envoi, file d'attente, interruption, choix du mode et du modèle, réponses aux permissions et aux questions de l'agent (`AskUserQuestion`), ouverture de projet et de thread, renommage et suppression.
+- **Tous les agents ACP de Zed** : Claude, Codex, Gemini, Qwen, Pi, OpenCode, Goose, Kimi… Les agents npx passent par le shim via leur entrée d'origine : tous leurs threads, anciens compris, sont pilotables.
+- **Multi-postes, en direct ou via relais** : bascule instantanée entre plusieurs machines, sur le Wi-Fi local, à travers un VPN ou via `zra-relay` (point d'entrée HTTPS unique sur un homelab).
+- **Garde éveillé et notifications** : empêche le poste de se mettre en veille pendant un tour d'agent (ou pour une durée choisie) ; son de fin de tour (« tu-dum » de Zed) et notifications Web Push.
+    
 <div align="center">
 
 <img src="docs/assets/screenshots/machines.png" alt="Postes et projets" width="260" />
@@ -26,25 +34,19 @@
 
 </div>
 
-ZRA observe et injecte directement dans le flux ACP entre Zed et l'agent — aucun adaptateur propriétaire par agent, aucun diff recalculé, relais **fail-open** qui ne bloque jamais Zed. Pour créer une session ou rouvrir un thread fermé, il pilote la fenêtre Zed au clavier.
-
-- **Fil en direct et historique** : messages, réflexions, appels d'outils, diffs, terminaux, plans, commandes `/` et mentions `@` — interface calquée sur le panneau agent de Zed (8 thèmes Zed, français/anglais).
-- **Contrôle complet** : envoi, file d'attente, interruption, choix du mode et du modèle, réponses aux permissions et aux questions de l'agent (`AskUserQuestion`), ouverture de projet et de thread, renommage et suppression.
-- **Tous les agents ACP de Zed** : Claude, Codex, Gemini, Qwen, Pi, OpenCode, Goose, Kimi… Les agents npx passent par le shim via leur entrée d'origine : tous leurs threads, anciens compris, sont pilotables.
-- **Multi-postes, en direct ou via relais** : bascule instantanée entre plusieurs machines, sur le Wi-Fi local, à travers un VPN ou via `zra-relay` (point d'entrée HTTPS unique sur un homelab).
-- **Garde éveillé et notifications** : empêche le poste de se mettre en veille pendant un tour d'agent (ou pour une durée choisie) ; son de fin de tour (« tu-dum » de Zed) et notifications Web Push.
-
 ## Installation
 
 **Prérequis** : [Zed](https://zed.dev) (installation native — Flatpak/Snap non supportés, voir [`docs/fr/limitations.md`](docs/fr/limitations.md)), [Node.js](https://nodejs.org) ≥ 24. Sous Linux : `xdotool` (`sudo apt install xdotool`).
 
 ### Depuis une release (recommandé — Windows 11, Linux x64)
 
-1. Télécharger et extraire l'archive **`zra-<version>-<cible>.zip`** depuis les releases ([Forgejo](https://forgejo.gdelaunay.fr/gdelaunay/zra/releases) ou [GitHub](https://github.com/gdelaunay/zra/releases)).
-2. Lancer **`zra-tray`** : l'assistant s'ouvre dans le navigateur, installe ZRA sur le poste, câble les agents de Zed, configure le démarrage automatique et affiche l'adresse ainsi que le code d'appairage.
+1. Télécharger **`zra-<version>-<cible>.exe`** (Windows) / **`zra-<version>-<cible>`** (Linux) depuis les releases ([Forgejo](https://forgejo.gdelaunay.fr/gdelaunay/zra/releases) ou [GitHub](https://github.com/gdelaunay/zra/releases)) : l'archive « app » est embarquée dans le binaire, un seul fichier, rien à extraire.
+2. Lancer le binaire : il s'installe à son emplacement fixe (`%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra`), puis l'assistant s'ouvre dans le navigateur, câble les agents de Zed, configure le démarrage automatique et affiche l'adresse ainsi que le code d'appairage.
 3. Sur le téléphone (même Wi-Fi) : ouvrir l'adresse affichée (`http://192.168.x.x:7777`) et saisir le code à 6 chiffres.
 
-> **Mode Relais (homelab)** : le même binaire `zra-tray` permet de choisir le mode **Relais** pour servir la PWA en HTTPS et relayer vers tous vos postes par leur IP privée ([`docs/fr/deploy.md`](docs/fr/deploy.md) §4.1).
+> Pas de mode portable : la config vit dans le dossier utilisateur, l'exe ne fait qu'installer et lancer. Relancer l'exe d'une version plus récente met l'installation à jour (immédiatement si le tray ne tourne pas, sinon à son arrêt ou depuis la console) ; même version, il lance l'installée. Pas de binaire « tray seul » non plus : l'exe nu ne trouverait pas `app/`.
+
+> **Mode Relais (homelab)** : le même binaire permet de choisir le mode **Relais** pour servir la PWA en HTTPS et relayer vers tous vos postes par leur IP privée ([`docs/fr/deploy.md`](docs/fr/deploy.md) §4.1).
 
 ### Depuis les sources (CLI)
 
@@ -63,7 +65,7 @@ Mise en service complète (pare-feu Windows, Wayland, VPN, relais HTTPS, certifi
 - **Appairage obligatoire hors loopback** : code à 6 chiffres à usage unique, verrouillé après 10 échecs ; jetons stockés hachés dans `.zra/auth.json`.
 - **Écoute réseau restreinte** : jamais `0.0.0.0`, jamais sur un réseau marqué « Public » par Windows (sous Linux, restreindre avec `lanCidrs` dans `zra.config.json`). En HTTP local le trafic est en clair ; hors du réseau local, utiliser un VPN ou `zra-relay` en HTTPS ([`docs/fr/deploy.md`](docs/fr/deploy.md) §3–4).
 - **Pilotage clavier de Zed** : activé par défaut (averti au démarrage, vérifie la fenêtre au premier plan). Désactivable avec `"zedControl": { "enabled": false }` dans `zra.config.json` (désactive le « + » et la réouverture des threads fermés).
-- **Traces sur disque** : réglages et appareils appairés dans `%APPDATA%\zra` / `~/.config/zra` (ou `.zra/` en mode portable/dépôt) ; sauvegardes de Zed dans `.zra/backups/` ; **chaque prompt envoyé depuis le mobile** est journalisé en clair dans `.zra/injections.log` (rotation à 5 Mo).
+- **Traces sur disque** : réglages et appareils appairés dans `%APPDATA%\zra` / `~/.config/zra` ; installation dans `%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra` (dépôt cloné : `.zra/` local) ; sauvegardes de Zed dans `.zra/backups/` ; **chaque prompt envoyé depuis le mobile** est journalisé en clair dans `.zra/injections.log` (rotation à 5 Mo).
 
 ## Documentation
 

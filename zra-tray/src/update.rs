@@ -1,8 +1,8 @@
 // Updates (5.4) : un seul canal — la dernière release stable des forges
-// (Forgejo source, GitHub miroir en repli, même ordre que tray-download.mjs).
-// L'archive « app » est téléchargée en arrière-plan si les mises à jour
-// automatiques sont activées (défaut), puis appliquée au prochain arrêt ou
-// redémarrage : le code est remplacé, `app/.zra` et `app/zra.config.json`
+// (Forgejo source, GitHub miroir en repli). L'exe standalone (binaire tray +
+// archive « app » embarquée) est téléchargé en arrière-plan si les mises à
+// jour automatiques sont activées (défaut), puis appliqué au prochain arrêt
+// ou redémarrage : le code est remplacé, `app/.zra` et `app/zra.config.json`
 // sont préservés. Sous Windows l'exe vivant est verrouillé : il est renommé
 // (possible à chaud), le neuf posé à la place, l'ancien supprimé après exit
 // par un script détaché qui relance le tray. Sous Linux, `exec` remplace le
@@ -180,11 +180,13 @@ pub fn check_latest() -> Result<(String, &'static str), String> {
     Err(errors.join(" ; "))
 }
 
-/// Télécharge l'archive de la version et l'extrait dans pending-<version>/.
-/// Renvoie le dossier racine extrait (celui qui contient l'exe et app/).
+/// Télécharge l'exe standalone de la version, en extrait l'archive embarquée
+/// et la pose dans pending-<version>/. Renvoie le dossier racine extrait
+/// (celui qui contient l'exe et app/).
 pub fn download(paths: &Paths, version: &str) -> Result<PathBuf, String> {
     let target = target_triple().ok_or(tr!("plateforme non couverte par la CI"))?;
-    let asset = format!("zra-{version}-{target}.zip");
+    let exe_suffix = if cfg!(windows) { ".exe" } else { "" };
+    let asset = format!("zra-{version}-{target}{exe_suffix}");
     let mut errors = Vec::new();
     let mut bytes: Option<Vec<u8>> = None;
     for (name, server, _api) in FORGES {
@@ -209,15 +211,28 @@ pub fn download(paths: &Paths, version: &str) -> Result<PathBuf, String> {
     }
     let bytes = bytes.ok_or_else(|| errors.join(" ; "))?;
 
+    // Archive embarquée de l'exe standalone (footer — standalone.rs).
+    let (off, len) = crate::standalone::payload_range(&bytes)
+        .ok_or_else(|| tr!("l'exe standalone téléchargé n'embarque pas d'archive"))?;
+    let payload = &bytes[off as usize..(off + len) as usize];
+    pose_pending(paths, version, payload)
+}
+
+/// Pose un zip en pending : extraction dans `.zra/updates/pending-<v>/`
+/// (dossier racine conservé, exe + app/ validés), état `pending` mis à jour.
+/// Utilisé par le téléchargement de l'update et par le re-run « upgrade » du
+/// standalone (standalone.rs) — un seul mécanisme. Renvoie le dossier racine
+/// extrait (celui qui contient l'exe et app/).
+pub(crate) fn pose_pending(paths: &Paths, version: &str, zip: &[u8]) -> Result<PathBuf, String> {
     let dir = pending_dir(paths, version);
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).map_err(|e| tr!("création de {0} : {1}", dir.display(), e))?;
-    let zip_path = updates_dir(paths).join(&asset);
-    fs::write(&zip_path, &bytes).map_err(|e| tr!("écriture du zip : {0}", e))?;
+    let zip_path = updates_dir(paths).join("embedded.zip");
+    fs::write(&zip_path, zip).map_err(|e| tr!("écriture du zip : {0}", e))?;
     extract_zip(&zip_path, &dir)?;
     let _ = fs::remove_file(&zip_path);
 
-    // Le zip contient un dossier racine nommé zra-<version>-<target>/.
+    // L'archive contient un dossier racine nommé zra-<version>-<target>/.
     let inner = fs::read_dir(&dir)
         .map_err(|e| e.to_string())?
         .filter_map(Result::ok)
@@ -228,13 +243,25 @@ pub fn download(paths: &Paths, version: &str) -> Result<PathBuf, String> {
     if !exe.is_file() || !inner.join("app/zra-daemon/index.js").is_file() {
         return Err(tr!("archive incomplète (exe ou app/ manquant)"));
     }
+    let mut st = UpdateState::load(paths);
+    st.pending = Some(version.to_string());
+    st.save(paths);
     Ok(inner)
 }
 
 /// Extraction zip (crate `zip`, deflate) — chemins sûrs : pas de traversal.
 fn extract_zip(zip_path: &Path, dest: &Path) -> Result<(), String> {
     let file = fs::File::open(zip_path).map_err(|e| tr!("ouverture du zip : {0}", e))?;
-    let mut archive = zip::ZipArchive::new(file).map_err(|e| tr!("zip illisible : {0}", e))?;
+    let archive = zip::ZipArchive::new(file).map_err(|e| tr!("zip illisible : {0}", e))?;
+    extract_archive(archive, dest)
+}
+
+/// Cœur d'extraction, depuis un reader quelconque (zip sur disque pour
+/// l'update, archive embarquée du standalone en mémoire).
+pub(crate) fn extract_archive<R: std::io::Read + std::io::Seek>(
+    mut archive: zip::ZipArchive<R>,
+    dest: &Path,
+) -> Result<(), String> {
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i).map_err(|e| tr!("entrée {0} : {1}", i, e))?;
         let Some(rel) = entry.enclosed_name() else { continue }; // traversal : ignoré
@@ -336,7 +363,8 @@ pub fn apply_and_relaunch(paths: &Paths, inner: &Path) -> Result<(), String> {
     }
 }
 
-fn cleanup_pending(paths: &Paths) {
+/// Retrait des dossiers pending (après application).
+pub(crate) fn cleanup_pending(paths: &Paths) {
     if let Ok(entries) = fs::read_dir(updates_dir(paths)) {
         for entry in entries.filter_map(Result::ok) {
             let name = entry.file_name();

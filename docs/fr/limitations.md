@@ -148,20 +148,28 @@ ouverts avec l'entrée `… (zra)` sont pilotables.
 
 ## Réouverture d'un thread au titre non unique
 
-La recette `openThread` filtre le sidebar de Zed par le titre du thread puis
-ouvre le premier résultat. Le filtre est flou (`fuzzy_match_positions`) et
-`enter` ouvre le premier thread dans l'ordre des groupes de la fenêtre
-(`crates/sidebar/src/sidebar.rs`, `rebuild_contents`, `select_first_entry`).
-Quand plusieurs threads partagent le même titre — cas des agents qui ne
-nomment pas leurs threads, tous au titre par défaut « New Agent Thread » — le
-bon thread n'est pas distinguable : un autre peut s'ouvrir. ZRA attend la
-session visée et échoue proprement après 30 s, mais un agent a été lancé pour
-rien. Zed 1.28.1 n'offre ni action ni URL d'ouverture d'un thread par
-identifiant (`zed://agent` n'ouvre que le panneau, `parse_agent_url`).
-→ Pas de contournement automatique dans Zed 1.28.1. En pratique, renommer le
-thread lui donne un titre unique et lève l'ambiguïté du filtre (pour les agents
-qui supportent `session/set_title`, voir `docs/fr/acp.md`). La bascule du focus,
-elle, est évitée (`FocusCenterPane`, recette `openThread`).
+Le titre est la seule clé d'identification d'un thread dans Zed : la recette
+`openThread` filtre le sidebar par ce titre et ouvre le premier résultat
+(filtre flou `fuzzy_match_positions`, ordre des groupes de la fenêtre —
+`crates/sidebar/src/sidebar.rs`, `rebuild_contents`, `select_first_entry`).
+Zed 1.28.1 n'offre ni action ni URL d'ouverture par identifiant (`zed://agent`
+n'ouvre que le panneau, `parse_agent_url`).
+
+**Décision : ZRA garantit le titre, faute de mieux.** Les sessions que ni
+l'agent ni Zed ne nomment reçoivent un titre de ZRA, tiré du premier message et
+donné à Zed par le shim (`docs/fr/acp.md`, « Titres sans `session/set_title` ») ;
+un titre déjà pris dans le projet reçoit un suffixe (`coucou (2)`). Restent deux
+cas, acceptés :
+
+- **Threads antérieurs** à cette règle, ni relancés ni rejoués : titre vide,
+  donc tous filtrés sous « New Agent Thread ». Ils se réparent au premier
+  message envoyé depuis la PWA — avec le suffixe s'il y a déjà un homonyme.
+- **Course** : deux threads nommés dans la même fenêtre de poll (2 s) ne se
+  voient pas encore ; le second échappe au dédoublonnage. Le filtre reste alors
+  ambigu, un autre thread peut s'ouvrir et ZRA échoue proprement après 30 s, un
+  agent lancé pour rien. Renommer l'un des deux (PWA ou Zed) lève l'ambiguïté.
+
+La bascule du focus, elle, est évitée (`FocusCenterPane`, recette `openThread`).
 
 ## Gel de l'onglet mobile en arrière-plan (OS)
 

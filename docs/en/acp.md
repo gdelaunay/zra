@@ -21,7 +21,7 @@ The ACP methods ZRA uses: what the spec says, where ZRA handles them, where Zed 
 | `session/cancel` | `cancellation.mdx` | Cuts the current turn (`cancel`, `cancelAndWait` — also before a delete) | `acp/v1.rs`: `cancel` |
 | `session/set_mode` | `session-modes.mdx` | Projection and change (`projectOptions`, `setOption`, `applyOption`); Zed reapplies its `default_config_options` on every open: the shim notes it (`noteOptions`) | `acp/v1.rs`: `SetSessionModeRequest`, `AcpSessionModes` |
 | `session/set_config_option` | `session-config-options.mdx` | Same as `set_mode` | `acp/v1.rs`: `set_config_option`, `config_state`; `crates/acp_thread/src/config_options.rs` |
-| `session/set_title` *(unstable)* | `schema.unstable.json` | Live thread: the shim sends it (`setTitle`); closed thread: disposable client (`session-loader.js`: `operate`), without reopening Zed — the session need not be active. Returned title (possibly normalized) overlaid until Zed catches up (`zra-daemon/thread-ops.js`). Gated: `sessionCapabilities.title` | `conversation_view/thread_view.rs`: `apply_renamed_title` (+ local `title_override`, takes precedence) |
+| `session/set_title` *(unstable)* | `schema.unstable.json` | Live thread: the shim sends it (`setTitle`); closed thread: disposable client (`session-loader.js`: `operate`), without reopening Zed — the session need not be active. Returned title (possibly normalized) overlaid until Zed catches up (`zra-daemon/thread-ops.js`). Gated: `sessionCapabilities.title`; missing capability or agent refusal: `session_info_update` fallback (below, `set_title_local`) | `conversation_view/thread_view.rs`: `apply_renamed_title` (+ local `title_override`, takes precedence) |
 | `session/delete` *(unstable)* | `session-delete.mdx`, `schema.unstable.json` | Same paths as `set_title`; current turn cut first; persisted tombstone — Zed's row stays, the index masks it (`thread-ops.js`). Gated: `sessionCapabilities.delete` | `threads_archive_view.rs`: `delete_thread`; `session_list.supports_delete()` |
 
 ## Client methods (agent → ZRA, received by the shim)
@@ -29,6 +29,7 @@ The ACP methods ZRA uses: what the spec says, where ZRA handles them, where Zed 
 | Method | Spec | ZRA side | Zed side |
 |---|---|---|---|
 | `session/update` | `prompt-turn.mdx`, `slash-commands.mdx`, `session-modes.mdx`, `session-config-options.mdx` | `noteUpdate` → thread state: chunks, tool calls, plan, modes/options, commands, title. Mobile message mirrored to Zed as a synthetic `user_message_chunk` (`publishUserMessage`, `mirrorUserMessage`). Closed thread: replay remembered by the PWA (`zra-client/js/acp.js`) | `acp/v1.rs`: `handle_session_notification`; `acp_thread.rs`: `handle_session_update`, `push_user_content_block_with_protocol_id` |
+| `session/update` `session_info_update` *(title)* | `session-list.mdx` | Title published by the agent: observed, it cancels the pending fallback title. **Also emitted by the shim** toward Zed when the agent does not name its session (`showTitle`, daemon command `set_title_local`): title tagged `_meta.zra.synthetic`. Zed persists it like an agent title | `acp_thread.rs`: `update_session_info`, `AcpThreadEvent::TitleUpdated`; `conversation_view.rs`: `affects_thread_metadata` → `RootThreadUpdated` → `thread_metadata_store.rs` (`title`) |
 | `session/request_permission` | `tool-calls.mdx` | The shim answers on Zed's behalf (`notePermission`, `respondPermission`), then withdraws Zed's prompt (`$/cancel_request`) | `acp/v1.rs`: `handle_request_permission`; `acp_thread.rs`: `cancel_permission_request` |
 | `elicitation/create` | `elicitation.mdx` | Published as `zra/elicitation` in the thread of its session (or of the Zed request it cites); the shim answers on Zed's behalf (`noteElicitation`, `respondElicitation`) then withdraws its form. `url` mode: link shown, opens on the desktop | `acp/v1.rs`: `handle_create_elicitation`; `acp_thread.rs`: `request_elicitation_with_id` |
 | `terminal/output` | `terminals.mdx` | Output published to the daemon (`publishTerminal`); other path: tool-call `_meta` (`terminalMeta`, PWA) | `acp/v1.rs`: `handle_terminal_output`; `_meta.terminal_info`, `terminal_output`, `terminal_exit` |
@@ -55,6 +56,14 @@ Sources read 2026-11:
 | gemini | no | no |
 
 The ACP registry matrix (`agentclientprotocol/registry`, `.protocol-matrix/latest.md`, 42 agents probed) covers `session/list`, `fork`, `resume`, `stop`, `set_model` — not these two methods.
+
+#### Titles without `session/set_title`
+
+Zed persists a title whoever wrote it: `session_info_update` (the `title` field), with no capability check (`update_session_info` → `TitleUpdated` → `RootThreadUpdated` → `sidebar_threads.title`). Hence ZRA's fallback when the agent cannot name a session:
+
+- **Rename from the PWA** — `session/set_title` first; if the capability is missing or the agent refuses, the daemon sends `set_title_local` to the shim, which hands the title to Zed directly (`session_info_update` tagged `_meta.zra.synthetic`). The title then lives in Zed's database, not on the agent: a later publication by the agent replaces it, and Zed does not protect it (`title_override` stays reserved for renames made in Zed's UI). A closed thread has no connection to Zed: it must be open to be named.
+- **Unique title** — two threads of the same project with the same title cannot be told apart by the sidebar filter. An already taken title gets a suffix in Zed (`coucou (2)`, `coucou (3)`…), whether it comes from the agent (`noteAgentTitle` → `dedupeTitle`) or from ZRA (`flushTitle`). A title chosen by the user (renamed in Zed or `title_override`) is never touched.
+- **Fallback title** — not every agent names its session (empty title → "New Agent Thread" in Zed, and the thread cannot be targeted by the sidebar filter). On the first message of a session without a title, ZRA arms a title taken from the message (text blocks, mention as `@nom`, collapsed whitespace, 80 characters — the same shape agents produce) and only injects it once the turn is over **and** 60 s have elapsed, if the database is still empty; a title published by the agent or written by Zed in the meantime cancels the injection (`thread-ops.js`: `armTitle`, `flushTitle`, `noteAgentTitle`). One attempt per session.
 
 ### Slash commands
 

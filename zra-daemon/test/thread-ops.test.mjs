@@ -180,3 +180,233 @@ test('état persisté : tombstones, titres et capacités relus au démarrage', a
   assert.equal(ops2.renames.get(SESS_B), 'Titre')
   assert.deepEqual(ops2.caps.get('claude-acp'), { title: true, delete: false })
 })
+
+// ---------------------------------------------------------------------------
+// Titre de repli : l'agent ne sait pas `session/set_title` (docs/fr/acp.md)
+// ---------------------------------------------------------------------------
+
+test('rename : sans capacité côté agent, le shim donne le titre à Zed', async (t) => {
+  const ops = new ThreadOps({ file: tempFile(t) })
+  const shims = new ShimRegistry()
+  shims.register({ shimId: 's1', agentId: 'claude-acp', capabilities: {}, sessions: [SESS_A] })
+  const index = open(t, ops, { shims })
+  const { calls, host, loader } = doubles()
+  ops.bind({ threads: index, shims, host, loader })
+  ops.noteCaps('claude-acp', { loadSession: true })
+
+  // Capacité connue à faux : rien ne part vers l'agent, tout va à Zed.
+  const live = await ops.rename(A, 'Titre de repli')
+  assert.equal(live.title, 'Titre de repli')
+  assert.deepEqual(calls, [{ via: 'shim', sessionId: SESS_A, cmd: 'set_title_local', payload: { title: 'Titre de repli' } }])
+  assert.equal(index.get(A).title, 'Titre de repli', 'superposé sans attendre Zed')
+})
+
+test('rename : un refus de l’agent bascule sur le shim, thread vivant', async (t) => {
+  const ops = new ThreadOps({ file: tempFile(t) })
+  const shims = new ShimRegistry()
+  shims.register({ shimId: 's1', agentId: 'claude-acp', capabilities: { sessionCapabilities: { title: {} } }, sessions: [SESS_A] })
+  const index = open(t, ops, { shims })
+  const calls = []
+  const host = {
+    command: async (sessionId, cmd, payload) => {
+      calls.push(cmd)
+      if (cmd === 'set_title') throw Object.assign(new Error('Method not found'), { code: 'inject_failed' })
+      return { title: payload.title }
+    },
+  }
+  ops.bind({ threads: index, shims, host, loader: null })
+
+  assert.equal((await ops.rename(A, 'Malgré le refus')).title, 'Malgré le refus')
+  assert.deepEqual(calls, ['set_title', 'set_title_local'])
+})
+
+test('rename : thread fermé, agent sans capacité ⇒ dit d’ouvrir le thread dans Zed', async (t) => {
+  const ops = new ThreadOps({ file: tempFile(t) })
+  const shims = new ShimRegistry()
+  const index = open(t, ops, { shims })
+  const { host, loader } = doubles()
+  ops.bind({ threads: index, shims, host, loader })
+  ops.noteCaps('claude-acp', { loadSession: true })
+
+  await assert.rejects(
+    () => ops.rename(B, 'Sans Zed'),
+    (err) => err.code === 'capability_missing' && /ouvrez-le/.test(err.message),
+  )
+})
+
+test('titre de repli : armé à l’envoi, injecté après le tour et le délai de grâce', async (t) => {
+  const ops = new ThreadOps({ file: tempFile(t) })
+  const shims = new ShimRegistry()
+  shims.register({ shimId: 's1', agentId: 'opencode', capabilities: {}, sessions: [SESS_A] })
+  const calls = []
+  const host = { command: async (sessionId, cmd, payload) => { calls.push({ cmd, payload }); return { title: payload.title } } }
+  const state = { turn: 'busy' }
+  const threads = { rawOf: () => null, refresh: () => {}, get: () => null }
+  ops.bind({ threads, shims, host, loader: null, states: { get: () => state } })
+
+  // Le titre vient du premier message, blocs ACP compactés (mention = @nom).
+  ops.armTitle({ threadId: A, sessionId: SESS_A, agentId: 'opencode' }, [
+    { type: 'text', text: '  Corrige\n  le   bug ' },
+    { type: 'resource_link', uri: 'file:///a.js', name: 'a.js' },
+  ])
+  assert.equal(ops.titleWatch.get(SESS_A).title, 'Corrige le bug @a.js')
+
+  // Tour en cours : rien ne part, même après le délai.
+  ops.titleWatch.get(SESS_A).since -= 120_000
+  ops.noteStatesChange(A)
+  assert.equal(calls.length, 0)
+
+  // Tour fini : injection par le shim, titre superposé en attendant Zed.
+  state.turn = 'idle'
+  ops.noteStatesChange(A)
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(calls, [{ cmd: 'set_title_local', payload: { title: 'Corrige le bug @a.js' } }])
+  assert.equal(ops.renames.get(SESS_A), 'Corrige le bug @a.js')
+  assert.equal(ops.titleWatch.size, 0)
+})
+
+test('titre de repli : effacé si l’agent ou Zed nomme entre-temps', async (t) => {
+  const ops = new ThreadOps({ file: tempFile(t) })
+  const shims = new ShimRegistry()
+  shims.register({ shimId: 's1', agentId: 'opencode', capabilities: {}, sessions: [SESS_A] })
+  const calls = []
+  const host = { command: async (sessionId, cmd, payload) => { calls.push(cmd); return { title: payload.title } } }
+  const raw = new Map()
+  const threads = { rawOf: (s) => raw.get(s) ?? null, refresh: () => {}, get: () => null }
+  ops.bind({ threads, shims, host, loader: null, states: { get: () => ({ turn: 'idle' }) } })
+
+  // L'agent publie un titre : son travail, le repli tombe.
+  ops.armTitle({ threadId: A, sessionId: SESS_A, agentId: 'opencode' }, 'Un message')
+  ops.noteAgentTitle({ threadId: A, update: { sessionUpdate: 'session_info_update', title: 'Nommé par l’agent' } })
+  assert.equal(ops.titleWatch.size, 0)
+
+  // Zed a le titre en base : rien à armer.
+  raw.set(SESS_A, { title: 'Déjà nommé', override: null })
+  ops.armTitle({ threadId: A, sessionId: SESS_A, agentId: 'opencode' }, 'Un autre message')
+  assert.equal(ops.titleWatch.size, 0)
+  assert.deepEqual(calls, [])
+})
+
+test('titre de repli : un message sans texte n’arme rien', async (t) => {
+  const ops = new ThreadOps({ file: tempFile(t) })
+  const shims = new ShimRegistry()
+  shims.register({ shimId: 's1', agentId: 'opencode', capabilities: {}, sessions: [SESS_A] })
+  ops.bind({
+    threads: { rawOf: () => null, refresh: () => {}, get: () => null },
+    shims,
+    host: { command: async () => ({}) },
+    loader: null,
+    states: { get: () => ({ turn: 'idle' }) },
+  })
+  ops.armTitle({ threadId: A, sessionId: SESS_A, agentId: 'opencode' }, [{ type: 'image', data: 'x', mimeType: 'image/png' }])
+  assert.equal(ops.titleWatch.size, 0)
+})
+
+test('titre de repli : le minuteur d’un tour en cours n’injecte pas', async (t) => {
+  const ops = new ThreadOps({ file: tempFile(t) })
+  const shims = new ShimRegistry()
+  shims.register({ shimId: 's1', agentId: 'opencode', capabilities: {}, sessions: [SESS_A] })
+  const calls = []
+  const host = { command: async (sessionId, cmd, payload) => { calls.push(cmd); return { title: payload.title } } }
+  const state = { turn: 'busy' }
+  ops.bind({
+    threads: { rawOf: () => null, refresh: () => {}, get: () => null },
+    shims, host, loader: null, states: { get: () => state },
+  })
+
+  ops.armTitle({ threadId: A, sessionId: SESS_A, agentId: 'opencode' }, 'Long tour')
+  // Délai écoulé mais tour toujours en cours : le minuteur passe, sans injecter.
+  ops.titleWatch.get(SESS_A).since -= 120_000
+  await ops.flushTitle(SESS_A)
+  assert.deepEqual(calls, [])
+  assert.ok(ops.titleWatch.has(SESS_A), 'la surveillance reste armée')
+
+  // Fin de tour : l'injection part, une seule fois.
+  state.turn = 'idle'
+  ops.noteStatesChange(A)
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(calls, ['set_title_local'])
+  state.turn = 'idle'
+  ops.noteStatesChange(A)
+  assert.deepEqual(calls, ['set_title_local'], 'une seule tentative par session')
+})
+
+// ---------------------------------------------------------------------------
+// Titres uniques dans le projet : le titre est la clé du sidebar (limitations)
+// ---------------------------------------------------------------------------
+
+/** Index minimal : deux threads du même projet, un troisième ailleurs. */
+function indexOf(rows) {
+  const byId = new Map(rows.map((r) => [r.threadId, r]))
+  return {
+    rows,
+    threads: rows,
+    get: (id) => byId.get(id) ?? null,
+    rawOf: (sessionId) => {
+      const row = rows.find((r) => r.sessionId === sessionId)
+      return row ? { title: row.rawTitle ?? '', override: row.override ?? null } : null
+    },
+    refresh: () => {},
+  }
+}
+
+const PROJET = ['C:\p']
+const AUTRE = ['C:\q']
+
+test('titre unique : suffixe quand un homonyme existe dans le projet, pas ailleurs', async (t) => {
+  const ops = new ThreadOps({ file: tempFile(t) })
+  const shims = new ShimRegistry()
+  shims.register({ shimId: 's1', agentId: 'pi-acp', capabilities: {}, sessions: [SESS_A, SESS_B] })
+  const calls = []
+  const index = indexOf([
+    { threadId: A, sessionId: SESS_A, agentId: 'pi-acp', title: 'coucou', folderPaths: PROJET },
+    { threadId: B, sessionId: SESS_B, agentId: 'pi-acp', title: '', folderPaths: PROJET },
+    { threadId: 'c', sessionId: 'sess-c', agentId: 'pi-acp', title: 'coucou', folderPaths: AUTRE },
+  ])
+  const host = { command: async (sessionId, cmd, payload) => { calls.push({ cmd, title: payload.title }); return { title: payload.title } } }
+  ops.bind({ threads: index, shims, host, loader: null, states: { get: () => ({ turn: 'idle' }) } })
+
+  assert.equal(ops.uniqueTitle(index.get(B), 'coucou'), 'coucou (2)', 'même projet : sufixé')
+  assert.equal(ops.uniqueTitle(index.get(B), 'autre chose'), 'autre chose')
+
+  // L'agent nomme le thread B comme le A : Zed reçoit le titre suffixé.
+  ops.noteAgentTitle({ threadId: B, update: { sessionUpdate: 'session_info_update', title: 'coucou' } })
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(calls, [{ cmd: 'set_title_local', title: 'coucou (2)' }])
+  assert.equal(ops.renames.get(SESS_B), 'coucou (2)')
+
+  // Rejoué tel quel (publication au chargement) : rien de neuf à écrire.
+  index.rawOf = (sessionId) => (sessionId === SESS_B ? { title: 'coucou (2)', override: null } : { title: 'coucou', override: null })
+  ops.noteAgentTitle({ threadId: B, update: { sessionUpdate: 'session_info_update', title: 'coucou' } })
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(calls.length, 1)
+
+  // Un titre choisi dans Zed prime : on n'y touche pas.
+  const renamed = indexOf([
+    { threadId: A, sessionId: SESS_A, agentId: 'pi-acp', title: 'coucou', folderPaths: PROJET },
+    { threadId: B, sessionId: SESS_B, agentId: 'pi-acp', title: 'coucou', folderPaths: PROJET, titleOverridden: true },
+  ])
+  ops.bind({ threads: renamed, shims, host, loader: null, states: { get: () => ({ turn: 'idle' }) } })
+  ops.noteAgentTitle({ threadId: B, update: { sessionUpdate: 'session_info_update', title: 'coucou' } })
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(calls.length, 1)
+})
+
+test('titre de repli : le suffixe s’applique aussi à l’injection', async (t) => {
+  const ops = new ThreadOps({ file: tempFile(t) })
+  const shims = new ShimRegistry()
+  shims.register({ shimId: 's1', agentId: 'opencode', capabilities: {}, sessions: [SESS_A, SESS_B] })
+  const calls = []
+  const index = indexOf([
+    { threadId: A, sessionId: SESS_A, agentId: 'opencode', title: 'coucou', folderPaths: PROJET },
+    { threadId: B, sessionId: SESS_B, agentId: 'opencode', title: '', folderPaths: PROJET },
+  ])
+  const host = { command: async (sessionId, cmd, payload) => { calls.push(payload.title); return { title: payload.title } } }
+  ops.bind({ threads: index, shims, host, loader: null, states: { get: () => ({ turn: 'idle' }) } })
+
+  ops.armTitle(index.get(B), 'coucou')
+  ops.titleWatch.get(SESS_B).since -= 120_000
+  ops.noteStatesChange(B)
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(calls, ['coucou (2)'])
+})
