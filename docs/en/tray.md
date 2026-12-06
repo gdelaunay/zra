@@ -2,9 +2,29 @@
 
 Native Rust binary (Windows, Linux) that supervises ZRA, displays the
 notification-area icon, and serves both the onboarding and the local management
-console. Entry point of the ready-to-use archive ("app"), optional in a git
-repository (`npm run tray` or binary downloaded into `.zra/bin/` by
-`npm run setup`).
+console. Entry point of the standalone exe distributed in releases (embedded
+"app" archive), optional in a git repository (`npm run tray`).
+
+## Standalone exe (a single file per platform)
+
+The release asset is a self-extracting exe: the tray binary with the "app"
+archive appended to it (magic footer `ZRASTB01` + length, `standalone.rs` /
+`scripts/ci-package-app.mjs`). No portable mode — the config must live in the
+user folder and a bare exe wouldn't find `app/`: installing is the only
+life, done by the stub:
+
+1. an instance is already installed → launch it as-is (the installed version
+   takes over; updates come through the release channel, not through
+   re-downloading);
+2. otherwise → extract the archive **directly to the install location**
+   (`install.rs::target`, zip root folder ignored), then launch the copy:
+   it is installed by construction; the onboarding that follows configures it
+   and adds the Start Menu shortcut + applications key.
+
+There is no longer a bare "tray" asset or a zip archive in releases, and the
+console has no "Install on this machine" button anymore: the "app layout,
+not installed" state can no longer exist. Updates (5.4) download the
+standalone exe and read its embedded archive.
 
 ## Two modes: machine and relay
 
@@ -35,16 +55,16 @@ local pages with no external dependency (light/dark Gruvbox tokens):
 
 - **Onboarding** (`onboarding.rs`, `onboarding.html`): opens on first launch
   (as long as `.zra/tray.json` does not exist). Mode selection:
-  - *Machine*: Node and Zed detection, installation on the machine
-    (self-install, checked by default), Zed agent wiring (`setup.mjs`),
-    automatic startup (`service.mjs`), first pairing code.
+  - *Machine*: Node and Zed detection, Zed agent wiring (`setup.mjs`),
+    automatic startup (`service.mjs`) and Start Menu shortcut + installed
+    applications key — the installation itself precedes: the standalone stub
+    has already extracted the archive to the fixed location. First pairing code.
   - *Relay*: port, listen address (`0.0.0.0` by default), optional TLS
     certificate, automatic startup.
 - **Management console** (`console.rs`, `console.html`): opened from the menu
   ("Management console…"). Live service status (live threads, connected
   clients, URL, pairing code), machine ↔ relay toggle, automatic startup
-  checkbox, log tail, update check and install, installation on the machine (if
-  kept portable), uninstall, quit tray.
+  checkbox, log tail, update check and install, uninstall, quit tray.
 
 ## Tray icon menu
 
@@ -59,22 +79,24 @@ polled every 5 s; dark variant on Linux).
 - **Open logs** (`.zra/logs/`)
 - **Restart** / **Switch to Relay / Machine mode** / **Quit**
 
-## Lifecycle of the "app" archive
+## Lifecycle of the application
 
-In archive layout (`zra-tray` next to `app/`), the tray manages three
+In installed layout (`zra-tray` next to `app/`), the tray manages three
 operations that are disabled in a git repository layout:
 
-1. **Install on the machine (self-install, `install.rs`)**: copies the binary
-   and `app/` to `%LOCALAPPDATA%\Programs\zra` (Windows) or
-   `~/.local/share/zra` (Linux), moves the config to the user config folder
-   (`%APPDATA%\zra` / `~/.config/zra`), rewires absolute paths in Zed and
-   autostart, adds the Start Menu shortcut and the `HKCU\…\Uninstall\ZRA` key
-   on Windows, then relaunches the installed instance. Unchecking the option at
-   onboarding keeps ZRA **portable** (everything stays next to the executable).
+1. **Installation (standalone, `standalone.rs`)**: the standalone exe extracts
+   its embedded archive directly to the fixed location —
+   `%LOCALAPPDATA%\Programs\zra` (Windows) / `~/.local/share/zra` (Linux) —
+   then launches the installed copy; the onboarding that follows configures
+   it (mode, Node, Zed agents, automatic startup, TLS) and adds the Start Menu
+   shortcut + `HKCU\…\Uninstall\ZRA` key on Windows. An already-installed
+   instance is relaunched as-is: updates come through the release channel,
+   not through re-downloading.
 2. **Updates (`update.rs`)**: single stable channel (latest Forgejo release,
    GitHub as fallback). Checked at startup and every 24 h (when enabled,
-   default), or via the "Check" button. The archive is downloaded in the
-   background into `.zra/updates/` and applied on quit or when clicking
+   default), or via the "Check" button. The standalone exe of the version is
+   downloaded in the background, its embedded archive extracted into
+   `.zra/updates/`, then applied on quit or when clicking
    "Install and restart": `app/` is updated while preserving the disposable
    `.zra` and user config; on Windows the running executable is renamed then
    replaced (cleaned up after exit), on Linux replaced in place via `exec`
@@ -82,9 +104,9 @@ operations that are disabled in a git repository layout:
 3. **Uninstall (`uninstall.rs`)**: stops the service, removes automatic startup
    (`service.mjs uninstall` / relay unit), unwires Zed (`setup.mjs uninstall`),
    removes the Windows shortcut and registry key, and deletes the application
-   folder. Two choices: **keep my settings** (default: preserves the user
-   config folder — settings, paired devices, certificates) or **uninstall
-   everything**.
+   folder. Two choices: **keep my settings**
+   (default: preserves the user config folder — settings, paired devices,
+   certificates) or **uninstall everything**.
 
 ## Automatic startup of the relay on Linux (`relay_unit.rs`)
 
@@ -114,14 +136,15 @@ distinct from the tray icon set at runtime.
 | File | Role |
 |---|---|
 | `main.rs` | `tao` event loop, `tray-icon` icon and menu, single-instance lock, clipboard |
-| `config.rs` | root discovery (repo, portable, installed), `tray.json`, config / disposable split |
+| `config.rs` | root discovery (repo, installed), `tray.json`, config / disposable split |
 | `supervisor.rs` | Node subprocess lifecycle (daemon or relay), adoption, logs |
 | `status.rs` | HTTP `/status` (daemon) and TCP/HTTP (relay) probes, pairing code reader |
 | `orchestrate.rs` | runs `scripts/setup.mjs` and `scripts/service.mjs` in JSON mode |
 | `onboarding.rs`, `onboarding.html` | loopback server and first-launch wizard |
 | `console.rs`, `console.html` | loopback server and management console |
-| `install.rs` | self-install to `%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra`, Start Menu, HKCU key |
-| `update.rs` | release check (Forgejo/GitHub), download, zip extraction, binary replacement |
+| `install.rs` | install location, Start Menu shortcut, HKCU key (added at onboarding) |
+| `standalone.rs` | self-extracting stub (footer, extraction to the install location, relaunch or redirect) |
+| `update.rs` | release check (Forgejo/GitHub), standalone exe download, extraction, binary replacement |
 | `uninstall.rs` | full unwiring and removal of the application folder (with or without user config) |
 | `relay_unit.rs` | relay `systemd --user` unit, linger, graphical takeover at session login |
 | `node.rs` | `node` binary (≥ 24) detection on the machine |

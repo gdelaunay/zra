@@ -22,6 +22,7 @@ mod status;
 mod supervisor;
 mod uninstall;
 mod update;
+mod standalone;
 
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -65,6 +66,12 @@ const ID_MODE: &str = "mode";
 const ID_QUIT: &str = "quit";
 
 fn main() {
+    // Standalone : si l'exe porte une archive embarquée (footer), l'extraire
+    // à l'emplacement d'installation et relancer la copie installée — ou
+    // relancer l'instance déjà installée. Exit. Exe nu :
+    // rien. Avant tout le reste : pas de racine, pas de verrou pour le stub.
+    standalone::bootstrap();
+
     // Headless : le flag, ou pas de session graphique du tout (ni DISPLAY ni
     // WAYLAND_DISPLAY) — le homelab n'a pas de desktop, pas besoin d'y penser.
     let no_display = std::env::var("DISPLAY").unwrap_or_default().is_empty()
@@ -80,19 +87,6 @@ fn main() {
         std::process::exit(1);
     }));
     let _ = std::fs::create_dir_all(&paths.zra);
-
-    // Cas limite 5.7 : une copie portable relancée alors qu'une instance
-    // installée existe → lancer l'installée, pas deux vies parallèles.
-    // Layout app seulement : le dev en layout dépôt n'est pas détourné.
-    if update::is_app_layout(&paths) && !install::is_installed() && install::installed_exists() {
-        if let Some(t) = install::target() {
-            eprintln!("{}", tr!("[zra-tray] instance installée détectée ({0}) — lancement de celle-ci.", t.display()));
-            let exe = t.join(if cfg!(windows) { "zra-tray.exe" } else { "zra-tray" });
-            if install::launch(&exe, &t).is_ok() {
-                return;
-            }
-        }
-    }
 
     // Single-instance : verrou fichier tenu jusqu'à la mort du processus
     // (l'OS le libère même après un crash).

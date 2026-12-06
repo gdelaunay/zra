@@ -137,16 +137,17 @@ export function installTarget(opts = {}) {
 }
 
 /**
- * Où vivent la config et les données précieuses de ZRA (`zra.config.json`,
- * `tray.json`, appairage, abonnements, certs…) :
+ * Où vivent la config et les données précieuses de ZRA (zra.config.json,
+ * tray.json, appairage, abonnements, certs…) :
  * - layout **installé** (racine sous la cible d'installation) → dossier config
- *   utilisateur (`zraConfigDir`, XDG/APPDATA), hors du dossier swappé à l'update ;
- * - **portable** ou **dépôt** → racine (`root`), config locale à côté de l'exe.
+ *   utilisateur (zraConfigDir, XDG/APPDATA), hors du dossier swappé à l'update ;
+ * - **dépôt** → racine (root), config locale à côté de l'exe.
  *
- * `root` : racine résolue par l'appelant (ROOT du daemon). La détection
- * « installé » miroite `install.rs::is_installed` (racine sous la cible), en
- * plus strict : séparateur exigé après la cible (pas de faux positif
- * `zra-portable`), comparaison insensible à la casse sous Windows.
+ * root : racine résolue par l'appelant (ROOT du daemon). La détection
+ * « installé » miroire install.rs::is_installed, en plus strict :
+ * séparateur exigé après la cible (pas de faux positif zra-portable),
+ * comparaison insensible à la casse sous Windows. La vie standalone est
+ * installée par construction (stub standalone) : pas de cas à part.
  */
 export function configRoot(opts = {}) {
   const { platform } = ctx(opts)

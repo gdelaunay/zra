@@ -25,16 +25,23 @@ taggé** : une ou deux phrases de description du jalon + « See CHANGELOG.md »
 
 ## Ouvert
 
-### Distribution — exe standalone (piste, non planifié)
+### Distribution — re-run = upgrade
 
-Un seul fichier par plateforme : le tray avec l'archive app embarquée.
-Lancé tel quel → portable (extraction en cache/temp) ; « Installer sur ce
-poste » → self-install comme aujourd'hui. Supprime l'étape « extraire le
-zip » pour l'utilisateur moyen, et le piège de l'asset tray seul : un exe
-nu téléchargé depuis la release ne trouve pas `app/` et sort en erreur
-(« Racine ZRA introuvable ») — l'asset existe pour le flux `setup`, pas
-pour le grand public. Piste technique : stub auto-extracteur Rust (crate
-`zip` déjà au projet).
+Relancer l'exe standalone d'une version plus récente que l'installée met
+l'installée à jour (aujourd'hui il la lance telle quelle : la mise à jour
+passe par le canal des releases). Réutiliser le swap de l'update (5.4) :
+version du zip embarqué > version installée → poser en pending et appliquer
+au prochain arrêt/redémarrage, sans inventer un second mécanisme.
+
+### Distribution — accord utilisateur avant l'installation
+
+Le stub écrit sur le disque sans accord explicite (extraction à
+l'emplacement fixe). Un dialog natif minimal sur ce chemin-là seulement
+(pas la redirection silencieuse, pas de frottement au lancement courant) :
+`MessageBoxW` via `windows-sys` (déjà au projet) sous Windows,
+`zenity`/`kdialog` en sous-processus sous Linux, repli « passer » en
+headless (le homelab sans X ne peut pas demander). Tests réels par
+plateforme à prévoir (mêmes postes que la validation tray 0.6).
 
 ---
 
@@ -46,3 +53,18 @@ Premier patch publié = occasion du **test update de bout en bout** :
 install `v0.6.0` → `v0.6.1` → check → téléchargement → pending →
 application au restart (swap Windows, exec Linux réels) ; auto-update en
 arrière-plan (thread 24 h) sur une vraie installation.
+
+### 0.7 — exe standalone, installation unique
+
+Un seul fichier par plateforme : le tray avec l'archive app embarquée (footer
+`ZRASTB01`), qui **installe** (extraction directe à l'emplacement fixe) puis
+lance la copie installée ; instance déjà installée → relance de celle-ci (les
+mises à jour passent par le canal des releases). **Plus de mode portable** :
+la notion disparaît avec l'exe autoportant — la case d'installation à
+l'onboarding et le bouton « Installer sur ce poste » de la console aussi,
+l'état « layout app non installé » ne peut plus exister. Un seul asset de
+release par plateforme (plus de zip, plus de binaire nu) ; l'update
+télécharge l'exe standalone et relit son archive embarquée. Téléchargement
+optionnel du tray par `npm run setup` supprimé avec l'asset nu.
+Implémenté et testé en réel sur Windows (extraction à la cible, redirection
+au second lancement, relance de bout en bout) — en attente de release.

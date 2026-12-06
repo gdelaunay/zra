@@ -40,11 +40,13 @@ ZRA observe et injecte directement dans le flux ACP entre Zed et l'agent — auc
 
 ### Depuis une release (recommandé — Windows 11, Linux x64)
 
-1. Télécharger et extraire l'archive **`zra-<version>-<cible>.zip`** depuis les releases ([Forgejo](https://forgejo.gdelaunay.fr/gdelaunay/zra/releases) ou [GitHub](https://github.com/gdelaunay/zra/releases)).
-2. Lancer **`zra-tray`** : l'assistant s'ouvre dans le navigateur, installe ZRA sur le poste, câble les agents de Zed, configure le démarrage automatique et affiche l'adresse ainsi que le code d'appairage.
+1. Télécharger **`zra-<version>-<cible>.exe`** (Windows) / **`zra-<version>-<cible>`** (Linux) depuis les releases ([Forgejo](https://forgejo.gdelaunay.fr/gdelaunay/zra/releases) ou [GitHub](https://github.com/gdelaunay/zra/releases)) : l'archive « app » est embarquée dans le binaire, un seul fichier, rien à extraire.
+2. Lancer le binaire : il s'installe à son emplacement fixe (`%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra`), puis l'assistant s'ouvre dans le navigateur, câble les agents de Zed, configure le démarrage automatique et affiche l'adresse ainsi que le code d'appairage.
 3. Sur le téléphone (même Wi-Fi) : ouvrir l'adresse affichée (`http://192.168.x.x:7777`) et saisir le code à 6 chiffres.
 
-> **Mode Relais (homelab)** : le même binaire `zra-tray` permet de choisir le mode **Relais** pour servir la PWA en HTTPS et relayer vers tous vos postes par leur IP privée ([`docs/fr/deploy.md`](docs/fr/deploy.md) §4.1).
+> Pas de mode portable : la config vit dans le dossier utilisateur, l'exe ne fait qu'installer et lancer. Relancer l'exe téléchargé revient à lancer l'instance installée — les mises à jour passent par le canal des releases. Pas de binaire « tray seul » non plus : l'exe nu ne trouverait pas `app/`.
+
+> **Mode Relais (homelab)** : le même binaire permet de choisir le mode **Relais** pour servir la PWA en HTTPS et relayer vers tous vos postes par leur IP privée ([`docs/fr/deploy.md`](docs/fr/deploy.md) §4.1).
 
 ### Depuis les sources (CLI)
 
@@ -63,7 +65,7 @@ Mise en service complète (pare-feu Windows, Wayland, VPN, relais HTTPS, certifi
 - **Appairage obligatoire hors loopback** : code à 6 chiffres à usage unique, verrouillé après 10 échecs ; jetons stockés hachés dans `.zra/auth.json`.
 - **Écoute réseau restreinte** : jamais `0.0.0.0`, jamais sur un réseau marqué « Public » par Windows (sous Linux, restreindre avec `lanCidrs` dans `zra.config.json`). En HTTP local le trafic est en clair ; hors du réseau local, utiliser un VPN ou `zra-relay` en HTTPS ([`docs/fr/deploy.md`](docs/fr/deploy.md) §3–4).
 - **Pilotage clavier de Zed** : activé par défaut (averti au démarrage, vérifie la fenêtre au premier plan). Désactivable avec `"zedControl": { "enabled": false }` dans `zra.config.json` (désactive le « + » et la réouverture des threads fermés).
-- **Traces sur disque** : réglages et appareils appairés dans `%APPDATA%\zra` / `~/.config/zra` (ou `.zra/` en mode portable/dépôt) ; sauvegardes de Zed dans `.zra/backups/` ; **chaque prompt envoyé depuis le mobile** est journalisé en clair dans `.zra/injections.log` (rotation à 5 Mo).
+- **Traces sur disque** : réglages et appareils appairés dans `%APPDATA%\zra` / `~/.config/zra` ; installation dans `%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra` (dépôt cloné : `.zra/` local) ; sauvegardes de Zed dans `.zra/backups/` ; **chaque prompt envoyé depuis le mobile** est journalisé en clair dans `.zra/injections.log` (rotation à 5 Mo).
 
 ## Documentation
 

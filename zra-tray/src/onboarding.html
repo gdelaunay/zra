@@ -483,10 +483,9 @@
       <div class="srow last" id="install-row">
         <div class="srow-inner">
           <div class="srow-text">
-            <div class="srow-title" data-i18n>Installer sur ce poste</div>
-            <div class="srow-desc"><span id="install-desc" data-i18n>ZRA sera copié dans un emplacement fixe, avec un raccourci Menu Démarrer. Désinstallable proprement depuis la console de gestion.</span><span data-i18n>Décocher pour rester portable : ZRA tournera depuis le dossier actuel (le déplacer casserait les chemins).</span></div>
+            <div class="srow-title" data-i18n>Installé sur ce poste</div>
+            <div class="srow-desc"><span id="install-desc" data-i18n>ZRA est installé dans un emplacement fixe, avec un raccourci Menu Démarrer. Désinstallable proprement depuis la console de gestion.</span></div>
           </div>
-          <div class="srow-control"><input type="checkbox" id="install" checked></div>
         </div>
       </div>
 
@@ -573,7 +572,6 @@
     wayland: false,
     autostart: true,
     xwayland: true,
-    install: true,
     appLayout: false,
     installTarget: null,
   }
@@ -598,11 +596,12 @@
     for (const btn of document.querySelectorAll('#tls button')) {
       btn.classList.toggle('selected', btn.dataset.v === state.tls)
     }
-    // Self-install : layout archive seulement, liste principale (pas repliée).
+    // Installation : layout archive seulement — déjà faite par le stub,
+    // c'est une info, pas un choix.
     $('install-ssh').classList.toggle('hidden', !state.appLayout)
     $('install-row').classList.toggle('hidden', !state.appLayout)
     if (state.installTarget) {
-      $('install-desc').textContent = tr`ZRA sera copié dans ${state.installTarget}, avec un raccourci Menu Démarrer. Désinstallable proprement depuis la console de gestion.`
+      $('install-desc').textContent = tr`ZRA est installé dans ${state.installTarget}, avec un raccourci Menu Démarrer. Désinstallable proprement depuis la console de gestion.`
     }
   }
 
@@ -679,12 +678,10 @@
     fetch('/info').then((r) => r.json()).then((info) => {
       state.appLayout = Boolean(info.appLayout)
       state.installTarget = info.installTarget
-      if (info.portable) { $('install').checked = false; state.install = false }
       setNode(info.node)
       if (info.node) loadDiscover(info.node.path)
     })
   }
-  $('install').addEventListener('change', () => { state.install = $('install').checked })
   $('node-edit').addEventListener('click', () => {
     if ($('node-input').classList.contains('hidden')) nodeEdit(true)
     else nodeConfirm()
@@ -977,7 +974,6 @@
       xwayland: state.mode === 'poste' && state.wayland && eff.xwayland,
       tlsCert: state.mode === 'poste' && https ? eff.certPath : null,
       tlsKey: state.mode === 'poste' && https ? eff.keyPath : null,
-      install: state.appLayout && state.install,
     }
     try {
       const res = await fetch('/done', { method: 'POST', body: JSON.stringify(payload) })
@@ -989,7 +985,7 @@
         if (body.installed) {
           const d = document.createElement('span')
           d.className = 'detail'
-          d.textContent = tr`ZRA est installé dans ${body.installed} et redémarre depuis cet emplacement. Cet onglet peut être fermé.`
+          d.textContent = tr`ZRA est installé dans ${body.installed}. Cet onglet peut être fermé.`
           $('done').querySelector('.banner.success div').append(d)
         }
       } else {

@@ -1,4 +1,5 @@
-// CI (release.yml) : assemble l'archive « app » grand public par plateforme.
+// CI (release.yml) : assemble l'exe standalone grand public par plateforme
+// (le seul asset de release — l'archive « app » y est embarquée).
 //
 //   node scripts/ci-package-app.mjs --target x86_64-pc-windows-msvc
 //
@@ -12,17 +13,18 @@
 // `app/` est la racine vue du daemon (config.js : ROOT = parent de
 // zra-daemon/) : le code y vit, le `.zra` jetable y est régénéré au runtime.
 // La config utilisateur (réglages + données précieuses) est créée à l'onboarding
-// dans le dossier config (installé : XDG/APPDATA) ou la racine (portable) — voir
+// dans le dossier config (installé : XDG/APPDATA) ou la racine (dépôt) — voir
 // config.js/config.rs. `.zra` est exclu de l'archive (PRUNE).
 // Zéro dépendance runtime : les quatre dossiers sont 100 % stdlib Node, pas
-// de node_modules. Les scripts d'orchestration (setup/service) arriveront
+// de node_modules. Les scripts d'orchestration (setup/service) arrivent
 // avec l'onboarding grand public (étape 5.2).
 //
-// Le zip est produit par l'outil de l'OS (Compress-Archive / zip) — pas de
-// dépendance JS. Outil de dev : français only.
+// Le zip (intermédiaire) est produit par l'outil de l'OS (Compress-Archive /
+// zip) — pas de dépendance JS — puis collé derrière le binaire avec le
+// footer standalone. Outil de dev : français only.
 
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -47,9 +49,47 @@ export function trayVersion(root = ROOT) {
   return m[1]
 }
 
-/** Nom de l'archive (asset de release) pour la plateforme. */
+/** Nom de l'archive (intermédiaire de build) pour la plateforme. */
 export function archiveName(version, target) {
   return `zra-${version}-${target}.zip`
+}
+
+/** Magie du footer standalone (contrat avec zra-tray/src/standalone.rs). */
+const STANDALONE_MAGIC = Buffer.from('ZRASTB01')
+
+/** Footer : [taille du zip u64 LE][magie], en fin de fichier. */
+export function standaloneFooter(zipLen) {
+  const footer = Buffer.alloc(16)
+  footer.writeBigUInt64LE(BigInt(zipLen), 0)
+  STANDALONE_MAGIC.copy(footer, 8)
+  return footer
+}
+
+/** Nom de l'exe standalone — l'asset de release, un seul fichier par plateforme. */
+export function standaloneName(version, target) {
+  return `zra-${version}-${target}${target.includes('windows') ? '.exe' : ''}`
+}
+
+/**
+ * Exe standalone : binaire + zip (staging) + footer [taille u64 LE][magie].
+ * Lancé tel quel, le stub lit son footer et **installe** : extraction
+ * directe à l'emplacement fixe, puis lancement de la copie installée — ou
+ * relance de l'instance déjà installée (standalone.rs). Le zip reste un
+ * intermédiaire de build, embarqué : plus aucun asset zip.
+ */
+export function buildStandalone({ staging, target, version = trayVersion(), outDir = join(ROOT, 'dist') } = {}) {
+  if (!staging || !target) throw new Error('--target requis (ex. x86_64-pc-windows-msvc).')
+  const exe = target.includes('windows') ? '.exe' : ''
+  const binary = join(staging, `zra-tray${exe}`)
+  if (!existsSync(binary)) throw new Error(`Binaire absent : ${binary}`)
+  const zipPath = join(outDir, archiveName(version, target))
+  zipStaging(staging, zipPath)
+  const zip = readFileSync(zipPath)
+  rmSync(zipPath, { force: true })
+  const out = join(outDir, standaloneName(version, target))
+  rmSync(out, { force: true })
+  writeFileSync(out, Buffer.concat([readFileSync(binary), zip, standaloneFooter(zip.length)]))
+  return out
 }
 
 /**
@@ -111,10 +151,9 @@ function main() {
   const outDir = outIdx > -1 ? resolve(process.argv[outIdx + 1]) : join(ROOT, 'dist')
   const version = trayVersion()
   const staging = stageApp({ target, version, outDir })
-  const zipPath = join(outDir, archiveName(version, target))
-  zipStaging(staging, zipPath)
-  console.log(`✓ ${archiveName(version, target)} (${basename(staging)}/ + app/)`)
-  console.log(zipPath)
+  const standalone = buildStandalone({ staging, target, version, outDir })
+  console.log(`✓ ${standaloneName(version, target)} (${basename(staging)}/ + app/ embarquée, un seul fichier)`)
+  console.log(standalone)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

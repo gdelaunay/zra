@@ -254,38 +254,6 @@ fn handle(mut request: tiny_http::Request, sup: &Supervisor, paths: &Paths) {
                 None => err_json(tr!("Aucune update prête à installer.")),
             }
         }
-        (Method::Post, "/install") => {
-            // Self-install (5.7) : layout app seulement, pas déjà installé.
-            if !crate::update::is_app_layout(paths) {
-                let _ = request.respond(err_json(tr!("Installation depuis le dépôt : pas de self-install (flux contributeur).")));
-                return;
-            }
-            if install::is_installed() {
-                let _ = request.respond(err_json(tr!("ZRA est déjà installé sur ce poste.")));
-                return;
-            }
-            sup.stop();
-            let cfg = sup.config();
-            match install::copy_to_target(paths) {
-                Ok(t) => {
-                    let tp = Paths::from_root(t.join("app"));
-                    let mut steps = install::rewire(&tp, &cfg.node);
-                    steps.extend(install::shortcuts(&t, app_version(&tp)));
-                    let _ = request.respond(ok_json(json!({
-                        "ok": true,
-                        "steps": orchestrate::steps_json(&steps),
-                        "target": t.to_string_lossy(),
-                    })));
-                    let exe = t.join(if cfg!(windows) { "zra-tray.exe" } else { "zra-tray" });
-                    if let Err(e) = install::launch(&exe, &t) {
-                        eprintln!("[zra-tray] {e}");
-                        std::process::exit(1);
-                    }
-                    std::process::exit(0);
-                }
-                Err(e) => err_json(e),
-            }
-        }
         (Method::Post, "/uninstall") => {
             #[derive(serde::Deserialize)]
             #[serde(rename_all = "camelCase")]

@@ -2,8 +2,29 @@
 
 Binaire natif Rust (Windows, Linux) qui supervise ZRA, affiche l'icône de zone
 de notification et sert l'onboarding ainsi que la console de gestion locale.
-Point d'entrée de l'archive prête à l'emploi (« app »), optionnel en dépôt git
-(`npm run tray` ou binaire téléchargé dans `.zra/bin/` par `npm run setup`).
+Point d'entrée de l'exe standalone distribué en release (archive « app »
+embarquée), optionnel en dépôt git (`npm run tray`).
+
+## Exe standalone (un seul fichier par plateforme)
+
+L'asset de release est un exe auto-extracteur : le binaire tray avec l'archive
+« app » collée à sa suite (footer magique `ZRASTB01` + taille,
+`standalone.rs` / `scripts/ci-package-app.mjs`). Pas de mode portable — la
+config doit vivre dans le dossier utilisateur et l'exe nu ne trouverait pas
+`app/` : l'installation est la seule vie, faite par le stub :
+
+1. instance déjà installée → la lancer telle quelle (la version installée
+   prime, les mises à jour passent par le canal des releases, pas par un
+   re-téléchargement) ;
+2. sinon → extraire l'archive **directement à l'emplacement d'installation**
+   (`install.rs::target`, racine du zip ignorée), puis lancer la copie : elle
+   est installée par construction, l'onboarding qui suit configure et pose
+   raccourci + clé d'applications.
+
+Il n'existe plus d'asset « tray seul » ni d'archive zip en release, et la
+console n'a plus de bouton « Installer sur ce poste » : l'état « layout app
+non installé » ne peut plus exister. L'update (5.4) télécharge l'exe
+standalone et relit son archive embarquée.
 
 ## Deux modes : poste et relais
 
@@ -34,16 +55,17 @@ sert deux pages locales sans dépendance externe (tokens Gruvbox clair/sombre) :
 
 - **Onboarding** (`onboarding.rs`, `onboarding.html`) : s'ouvre au premier
   lancement (tant que `.zra/tray.json` n'existe pas). Choix du mode :
-  - *Poste* : détection de Node et de Zed, installation dans sur le poste
-    (self-install, cochée par défaut), câblage des agents Zed (`setup.mjs`),
-    démarrage automatique (`service.mjs`), premier code d'appairage.
+  - *Poste* : détection de Node et de Zed, câblage des agents Zed (`setup.mjs`),
+    démarrage automatique (`service.mjs`) et raccourci + clé « Applications
+    installées » — l'installation elle-même précède : le stub du standalone a
+    déjà extrait l'archive à l'emplacement fixe. Premier code d'appairage.
   - *Relais* : port, adresse d'écoute (`0.0.0.0` par défaut), certificat TLS
     optionnel, démarrage automatique.
 - **Console de gestion** (`console.rs`, `console.html`) : ouverte depuis le
   menu (« Console de gestion… »). État du service en direct (threads live,
   clients connectés, URL, code d'appairage), bascule poste ↔ relais, case de
   démarrage automatique, fin du journal, vérification et application des mises
-  à jour, installation sur le poste (si resté en portable), désinstallation,
+  à jour, désinstallation,
   arrêt du tray.
 
 ## Menu de l'icône
@@ -59,27 +81,28 @@ L'icône suit le thème clair/sombre de la barre des tâches sous Windows
 - **Ouvrir les journaux** (`.zra/logs/`)
 - **Redémarrer** / **Passer en mode Relais / Poste** / **Quitter**
 
-## Cycle de vie de l'archive « app »
+## Cycle de vie de l'application
 
 En layout archive (`zra-tray` à côté de `app/`), le tray gère trois opérations
 désactivées en layout dépôt git :
 
-1. **Installation sur le poste (self-install, `install.rs`)** : copie le
-   binaire et `app/` dans `%LOCALAPPDATA%\Programs\zra` (Windows) ou
-   `~/.local/share/zra` (Linux), déplace la config dans le dossier config
-   utilisateur (`%APPDATA%\zra` / `~/.config/zra`), recâble les chemins absolus
-   dans Zed et dans le démarrage automatique, pose le raccourci Menu Démarrer
-   et la clé `HKCU\…\Uninstall\ZRA` sous Windows, puis relance l'instance
-   installée. Décocher l'option à l'onboarding garde ZRA en **portable** (tout
-   reste à côté de l'exécutable).
+1. **Installation (standalone, `standalone.rs`)** : l'exe standalone extrait
+   son archive embarquée directement à l'emplacement fixe —
+   `%LOCALAPPDATA%\Programs\zra` (Windows) / `~/.local/share/zra` (Linux) —
+   puis lance la copie installée ; l'onboarding qui suit configure (mode,
+   Node, agents Zed, démarrage automatique, TLS) et pose raccourci Menu
+   Démarrer + clé `HKCU\…\Uninstall\ZRA` sous Windows. Une instance déjà
+   installée est relancée telle quelle : les mises à jour passent par le canal
+   des releases, pas par un re-téléchargement.
 2. **Mises à jour (`update.rs`)** : canal stable unique (dernière release
    Forgejo, GitHub en repli). Vérification au démarrage et toutes les 24 h (si
-   activée, défaut), ou bouton « Vérifier ». L'archive est téléchargée en
-   arrière-plan dans `.zra/updates/` et appliquée à l'arrêt ou au clic sur
-   « Installer et redémarrer » : `app/` est mis à jour en préservant le `.zra`
-   jetable et la config utilisateur ; sous Windows l'exécutable vivant est
-   renommé puis remplacé (nettoyé après sortie), sous Linux remplacé par `exec`
-   en place (même PID).
+   activée, défaut), ou bouton « Vérifier ». L'exe standalone de la version est
+   téléchargé en arrière-plan, son archive embarquée extraite dans
+   `.zra/updates/`, puis appliquée à l'arrêt ou au clic sur « Installer et
+   redémarrer » : `app/` est mis à jour en préservant le `.zra` jetable et la
+   config utilisateur ; sous Windows l'exécutable vivant est renommé puis
+   remplacé (nettoyé après sortie), sous Linux remplacé par `exec` en place
+   (même PID).
 3. **Désinstallation (`uninstall.rs`)** : arrête le service, retire le
    démarrage automatique (`service.mjs uninstall` / unité relais), dé-câble Zed
    (`setup.mjs uninstall`), retire le raccourci et la clé Windows, et supprime
@@ -116,14 +139,15 @@ est une ressource Win32 embarquée à la compilation par `build.rs` (crate
 | Fichier | Rôle |
 |---|---|
 | `main.rs` | boucle d'événements `tao`, icône et menu `tray-icon`, verrou d'instance, presse-papiers |
-| `config.rs` | découverte de la racine (dépôt, portable, installé), `tray.json`, séparation config / jetable |
+| `config.rs` | découverte de la racine (dépôt, installé), `tray.json`, séparation config / jetable |
 | `supervisor.rs` | cycle de vie du sous-processus Node (daemon ou relais), adoption, journaux |
 | `status.rs` | sonde HTTP `/status` (daemon) et TCP/HTTP (relais), lecture du code d'appairage |
 | `orchestrate.rs` | exécution de `scripts/setup.mjs` et `scripts/service.mjs` en JSON |
 | `onboarding.rs`, `onboarding.html` | serveur loopback et assistant de premier lancement |
 | `console.rs`, `console.html` | serveur loopback et console de gestion |
-| `install.rs` | self-install vers `%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra`, Menu Démarrer, clé HKCU |
-| `update.rs` | vérification des releases (Forgejo/GitHub), téléchargement, extraction zip, remplacement du binaire |
+| `install.rs` | emplacement d'installation, raccourci Menu Démarrer, clé HKCU (posés à l'onboarding) |
+| `standalone.rs` | stub auto-extracteur (footer, extraction à l'emplacement d'installation, relance ou redirection) |
+| `update.rs` | vérification des releases (Forgejo/GitHub), téléchargement de l'exe standalone, extraction, remplacement du binaire |
 | `uninstall.rs` | dé-câblage complet et suppression du dossier d'application (avec ou sans config utilisateur) |
 | `relay_unit.rs` | unité `systemd --user` du relais, linger, reprise graphique à l'ouverture de session |
 | `node.rs` | détection du binaire `node` (≥ 24) sur le poste |

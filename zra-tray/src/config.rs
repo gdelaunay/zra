@@ -62,7 +62,7 @@ pub struct Paths {
     /// `.zra` de la racine — jetable (logs, verrou, updates, bin).
     pub zra: PathBuf,
     /// `.zra` du dossier config — précieux (tray.json, setup.json, tls).
-    /// Installé : dossier config utilisateur ; portable/dépôt : égal à `zra`.
+    /// Installé : dossier config utilisateur ; dépôt : égal à `zra`.
     pub config_zra: PathBuf,
     pub logs: PathBuf,
 }
@@ -148,7 +148,7 @@ pub fn display_path(s: &str) -> String {
 }
 
 /// Racine de la config + données précieuses : dossier config utilisateur en
-/// layout installé (hors zone swappée à l'update), racine sinon (portable/dépôt).
+/// layout installé (hors zone swappée à l'update), racine sinon (dépôt).
 /// Miroir de `platform.js::configRoot`.
 pub fn config_root(root: &Path) -> PathBuf {
     if crate::install::is_installed() {

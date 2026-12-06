@@ -31,11 +31,12 @@ pairing between the PWA and the machine).
 
 Two equivalent paths (running the same steps under the hood):
 
-- **With the archive (`zra-tray`, recommended)**: launch `zra-tray`. On first
-  launch, the onboarding wizard opens in the browser: choose **Machine** mode,
-  confirm installation on the machine, Zed agent wiring, and automatic startup.
-  The icon appears in the notification area and shows the machine's URL and
-  pairing code (`docs/en/tray.md`).
+- **With the standalone exe (recommended)**: download the release exe (a single
+  file, embedded "app" archive) and launch it — it installs itself to its fixed
+  location. On first launch, the onboarding wizard opens in the browser: choose
+  **Machine** mode, confirm Zed agent wiring and automatic startup. The icon
+  appears in the notification area and shows the machine's URL and pairing code
+  (`docs/en/tray.md`).
 - **From the git repository (CLI)**: scripts show a dry run by default and only
   write changes with `apply` / `--apply`.
   ```bash

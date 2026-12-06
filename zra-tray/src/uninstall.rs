@@ -49,7 +49,7 @@ pub fn base_dir(paths: &Paths) -> Option<PathBuf> {
 }
 
 /// « Garder mes paramètres » : la config + données précieuses restent dans le
-/// dossier config utilisateur. Installé : elles y sont déjà. Portable : copie
+/// dossier config utilisateur. Installé : elles y sont déjà. Dépôt : copie
 /// depuis la racine (le jetable reste dehors). Idempotent.
 fn keep_config(paths: &Paths) -> Option<PathBuf> {
     let dest = crate::config::zra_config_dir()?;
@@ -198,7 +198,7 @@ pub fn run(paths: &Paths, node: &str, keep_settings: bool) -> Value {
 
     // Config utilisateur (dossier config XDG/APPDATA, hors du dossier d'install) :
     // « garder mes paramètres » (défaut) la conserve ; « tout désinstaller » la
-    // retire aussi (installé seulement — en portable/dépôt elle est locale).
+    // retire aussi (installé seulement — en dépôt elle est locale).
     if keep_settings {
         let kept = keep_config(paths);
         steps.push(Step {
@@ -254,7 +254,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn keep_config_portable_copie_config_et_precieux() {
+    fn keep_config_depot_copie_config_et_precieux() {
         let _g = crate::testutil::env_guard();
         let dir = std::env::temp_dir().join(format!("zra-keep-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);

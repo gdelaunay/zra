@@ -31,10 +31,11 @@ travers le relais (appairage de bout en bout entre la PWA et le poste).
 
 Deux voies équivalentes (elles exécutent les mêmes étapes sous le capot) :
 
-- **Avec l'archive (`zra-tray`, recommandé)** : lancer `zra-tray`. Au premier
-  lancement, l'assistant s'ouvre dans le navigateur : choisir le mode **Poste**,
-  valider l'installation sur le poste, le câblage des agents Zed et le
-  démarrage automatique. L'icône apparaît dans la zone de notification et
+- **Avec l'exe standalone (recommandé)** : télécharger l'exe de la release
+  (un seul fichier, archive « app » embarquée) et le lancer — il s'installe à
+  son emplacement fixe. Au premier lancement, l'assistant s'ouvre dans le
+  navigateur : choisir le mode **Poste**, valider le câblage des agents Zed et
+  le démarrage automatique. L'icône apparaît dans la zone de notification et
   affiche l'URL du poste ainsi que le code d'appairage (`docs/fr/tray.md`).
 - **Depuis le dépôt git (CLI)** : les scripts affichent ce qui serait fait par
   défaut et n'agissent qu'avec `apply` / `--apply`.

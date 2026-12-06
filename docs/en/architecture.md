@@ -122,7 +122,7 @@ No npm dependency in production. In development: `jsdom` (tests).
 
 Two paths using the same scripts under the hood (`docs/en/deploy.md`, `docs/en/tray.md`):
 
-- **Distributed archive (`zra-tray`)**: on first launch, onboarding offers **machine** mode (optional copy to the user applications folder, Zed wiring, automatic startup, daemon launch) or **relay** mode (listen address, TLS, relay automatic startup). The management console then lets you switch modes, update or uninstall.
+- **Distributed standalone exe (`zra-tray`)**: a single release file (embedded "app" archive, direct install to the fixed location on first launch). On first launch, onboarding offers **machine** mode (Zed wiring, automatic startup, daemon launch, shortcut + applications key) or **relay** mode (listen address, TLS, relay automatic startup). The management console then lets you switch modes, update or uninstall.
 - **From the git repository (CLI)**:
   1. `npm run setup install apply` (`scripts/setup.mjs`): shims agents in `agent_servers`, adds shortcuts in `keymap.json` (and `-- xwayland --apply` under Linux/Wayland). Dry run by default; backups in `.zra/backups/`.
   2. `npm run daemon` (machine mode) or `npm run relay` (relay mode).
@@ -132,7 +132,7 @@ Two paths using the same scripts under the hood (`docs/en/deploy.md`, `docs/en/t
 The entries written into Zed and into the service contain the absolute path of ZRA and of Node.
 
 Data locations — two, depending on the layout:
-- **Config**: settings (`zra.config.json`, `tray.json`) and precious data (`.zra/`: pairing `auth.json`, subscriptions `push.json`, certs `tls/`, keep-awake, `thread-ops.json`, `setup.json`). In the **installed** layout: the user config folder (`%APPDATA%\zra` / `$XDG_CONFIG_HOME/zra`, default `~/.config/zra`), outside the application folder — survives updates and uninstall. In **portable/repository**: at the root, next to the exe. Resolved by `configRoot` (`platform.js`, `config.rs`).
+- **Config**: settings (`zra.config.json`, `tray.json`) and precious data (`.zra/`: pairing `auth.json`, subscriptions `push.json`, certs `tls/`, keep-awake, `thread-ops.json`, `setup.json`). In the **installed** layout: the user config folder (`%APPDATA%\zra` / `$XDG_CONFIG_HOME/zra`, default `~/.config/zra`), outside the application folder — survives updates and uninstall. In **repo**: at the root, next to the exe. Resolved by `configRoot` (`platform.js`, `config.rs`).
 - **Install**: the code (`app/`) and the disposable `.zra` (logs, `injections.log`, recorded frames `records/`, lock `tray.lock`, `updates/`, `bin/`), regenerated at runtime. Installed: `%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra` — swapped on update, removed on uninstall.
 
 Assumed XDG gap: precious data (data, not settings) lives in the config folder rather than `XDG_DATA_HOME`, a compromise for two locations. Uninstall: "keep my settings" preserves the config; "uninstall everything" removes it too.

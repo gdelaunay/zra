@@ -2,6 +2,12 @@
 
 [English](https://forgejo.gdelaunay.fr/gdelaunay/zra/src/branch/main/CHANGELOG.en.md)
 
+## Non publié
+
+- **Exe standalone** : un seul fichier par plateforme en release — le binaire tray avec l'archive « app » embarquée (footer `ZRASTB01`), assemblé par la CI (`ci-package-app.mjs`). Lancé tel quel, le stub **installe** : extraction directe de l'archive à l'emplacement fixe (`%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra`) puis lancement de la copie installée ; instance déjà installée → relance de celle-ci.
+- **Fin du mode portable** : la notion disparaît avec l'exe autoportant. La case « Installer sur ce poste » de l'onboarding (info « Installé sur ce poste » à la place) et le bouton « Installer sur ce poste » de la console sont retirés — l'installation précède l'onboarding par construction, et l'état « layout app non installé » ne peut plus exister.
+- **Un seul asset par plateforme** : plus d'archive zip ni de binaire tray nu en release — l'exe nu ne trouvait pas `app/` (« Racine ZRA introuvable »). L'update (5.4) télécharge l'exe standalone et relit son archive embarquée ; `npm run setup` ne propose plus le téléchargement du binaire (feature supprimée, `tray-download.mjs` retiré).
+
 ## v0.6.0 — 2026-11-28 — Tray natif et distribution (`697a5c1`)
 
 - **`zra-tray/`** : binaire natif Rust (Windows, Linux) à deux modes — **poste** (supervise `zra-daemon`) et **relais** (supervise `zra-relay`), bascule depuis le menu ou la console. Icône de zone de notification adaptée au thème (clair/sombre sous Windows, SNI/XEmbed sous Linux) ou mode `--headless` automatique sans session graphique.
