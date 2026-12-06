@@ -176,6 +176,8 @@ fn upgrade_installed(payload: &[u8], target: &Path, version: &str) {
     if crate::update::merge_app(&inner, &paths).is_ok() {
         let exe_name = if cfg!(windows) { "zra-tray.exe" } else { "zra-tray" };
         let _ = fs::copy(inner.join(exe_name), target.join(exe_name));
+        #[cfg(unix)]
+        let _ = crate::update::ensure_exec(&target.join(exe_name)); // extraction sans modes
         let mut st = crate::update::UpdateState::load(&paths);
         st.pending = None;
         st.save(&paths);
@@ -226,7 +228,7 @@ fn install_payload(payload: &[u8], target: &Path) -> Result<(), String> {
     let _ = fs::remove_dir_all(&tmp);
     fs::create_dir_all(&tmp).map_err(|e| tr!("création de {0} : {1}", tmp.display(), e))?;
     let res = extract_root_stripped(&mut archive, &root, &tmp).and_then(|_| {
-        // Restes d'une installation avortée : repartir de l'archive.
+        // Restes d’une installation avortée : repartir de l’archive.
         let _ = fs::remove_dir_all(target);
         match fs::rename(&tmp, target) {
             Ok(()) => Ok(()),
@@ -234,6 +236,13 @@ fn install_payload(payload: &[u8], target: &Path) -> Result<(), String> {
             Err(_) if complete_at(target) => Ok(()),
             Err(e) => Err(tr!("renommage vers {0} : {1}", target.display(), e)),
         }
+    })
+    .and_then(|_| {
+        // L’extraction peut avoir perdu le bit exécutable (archive sans modes
+        // Unix) : la copie installée doit être lançable.
+        #[cfg(unix)]
+        crate::update::ensure_exec(&target.join("zra-tray"))?;
+        Ok(())
     });
     let _ = fs::remove_dir_all(&tmp);
     res

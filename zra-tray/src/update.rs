@@ -250,6 +250,10 @@ pub(crate) fn pose_pending(paths: &Paths, version: &str, zip: &[u8]) -> Result<P
 }
 
 /// Extraction zip (crate `zip`, deflate) — chemins sûrs : pas de traversal.
+/// Restitue le mode Unix de l’entrée quand l’archive le porte (outil `zip`) :
+/// sans lui, le binaire extrait perd son bit exécutable (Compress-Archive
+/// n’écrit pas de modes — `ensure_exec` parvient en renfort aux points qui
+/// posent le binaire).
 fn extract_zip(zip_path: &Path, dest: &Path) -> Result<(), String> {
     let file = fs::File::open(zip_path).map_err(|e| tr!("ouverture du zip : {0}", e))?;
     let archive = zip::ZipArchive::new(file).map_err(|e| tr!("zip illisible : {0}", e))?;
@@ -274,6 +278,12 @@ pub(crate) fn extract_archive<R: std::io::Read + std::io::Seek>(
             }
             let mut f = fs::File::create(&out).map_err(|e| tr!("{0} : {1}", out.display(), e))?;
             std::io::copy(&mut entry, &mut f).map_err(|e| tr!("{0} : {1}", out.display(), e))?;
+            #[cfg(unix)]
+            if let Some(mode) = entry.unix_mode() {
+                use std::os::unix::fs::PermissionsExt;
+                f.set_permissions(std::fs::Permissions::from_mode(mode))
+                    .map_err(|e| tr!("{0} : {1}", out.display(), e))?;
+            }
         }
     }
     Ok(())
@@ -309,11 +319,23 @@ pub fn merge_app(inner: &Path, paths: &Paths) -> Result<(), String> {
     Ok(())
 }
 
+/// Bit exécutable du binaire — l’extraction zip ne le restitue pas toujours
+/// (archive sans modes Unix, ex. Compress-Archive) : forcé 0755 aux points qui
+/// posent le binaire (install standalone, application du pending).
+#[cfg(unix)]
+pub(crate) fn ensure_exec(path: &Path) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755))
+        .map_err(|e| tr!("permissions de {0} : {1}", path.display(), e))
+}
+
 /// Applique le pending puis relance le tray. Ne rend jamais la main en cas de
 /// succès (exit ou exec). Le service doit déjà être arrêté.
 pub fn apply_and_relaunch(paths: &Paths, inner: &Path) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let new_exe = inner.join(if cfg!(windows) { "zra-tray.exe" } else { "zra-tray" });
+    #[cfg(unix)]
+    ensure_exec(&new_exe)?; // le pending peut venir d’une extraction sans modes
     merge_app(inner, paths)?;
 
     #[cfg(windows)]
@@ -444,6 +466,42 @@ mod tests {
         assert!(!newer("0.6.0", "0.6.0"));
         assert!(!newer("0.5.4", "0.6.0"));
         assert!(!newer("0.6.0-dev", "0.5.4"), "pré-release ignorée");
+    }
+
+    /// Régression 0.7.0 → 0.7.1 : l’extraction ne restituait pas les modes
+    /// Unix — le binaire extrait perdait son bit exécutable (update et install
+    /// standalone morts sous Linux, `exec` en EACCES).
+    #[test]
+    fn extraction_restitue_le_bit_executable() {
+        use std::io::Write;
+        #[cfg(unix)]
+        use std::os::unix::fs::PermissionsExt;
+
+        let buf = std::io::Cursor::new(Vec::new());
+        let mut w = zip::ZipWriter::new(buf);
+        let opts = zip::write::SimpleFileOptions::default();
+        w.start_file("zra-0.7.1-x/zra-tray", opts.clone().unix_permissions(0o755)).unwrap();
+        w.write_all(b"binaire").unwrap();
+        w.start_file("zra-0.7.1-x/app/package.json", opts.unix_permissions(0o644)).unwrap();
+        w.write_all(b"{}").unwrap();
+        let buf = w.finish().unwrap();
+
+        let dir = std::env::temp_dir().join(format!("zra-extract-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let archive = zip::ZipArchive::new(buf).unwrap();
+        extract_archive(archive, &dir).unwrap();
+        assert!(dir.join("zra-0.7.1-x/zra-tray").is_file(), "le binaire doit être extrait");
+
+        // Les modes Unix ne sont vérifiables que sous Unix (sous Windows, la
+        // constitution du zip et l’extraction restent couvertes ci-dessus).
+        #[cfg(unix)]
+        {
+            let mode = fs::metadata(dir.join("zra-0.7.1-x/zra-tray")).unwrap().permissions().mode();
+            assert!(mode & 0o111 != 0, "le binaire doit être exécutable (mode {mode:o})");
+            let mode = fs::metadata(dir.join("zra-0.7.1-x/app/package.json")).unwrap().permissions().mode();
+            assert!(mode & 0o111 == 0, "un fichier de données reste non exécutable (mode {mode:o})");
+        }
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
