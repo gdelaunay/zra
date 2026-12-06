@@ -2,7 +2,7 @@
 
 [Français](https://forgejo.gdelaunay.fr/gdelaunay/zra/src/branch/main/CHANGELOG.md)
 
-## Unreleased
+## v0.7.0 — 2026-12-06 — Standalone exe, single installation (`2273e51`)
 
 - **Standalone exe**: a single file per platform in releases — the tray binary with the "app" archive embedded (magic footer `ZRASTB01`), assembled by the CI (`ci-package-app.mjs`). Launched as-is, the stub **installs**: the archive is extracted directly to the fixed location (`%LOCALAPPDATA%\Programs\zra` / `~/.local/share/zra`) and the installed copy is launched; if an instance is already installed, it is launched as-is — or **re-run = upgrade** when the embedded version is newer (pending posed — same machinery as updates — applied immediately if no instance is alive, otherwise at quit or from the console).
 - **End of portable mode**: the notion disappears along with the self-contained exe. The onboarding's "Install on this machine" checkbox (replaced by an "Installed on this machine" info line) and the console's "Install on this machine" button are removed — installation precedes onboarding by construction, and the "app layout, not installed" state can no longer exist.

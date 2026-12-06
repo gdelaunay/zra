@@ -39,26 +39,9 @@ plateforme à prévoir (mêmes postes que la validation tray 0.6).
 
 ## Planifié
 
-### 0.6.1
+### Test update de bout en bout (0.6.0 → 0.7.0)
 
-Premier patch publié = occasion du **test update de bout en bout** :
-install `v0.6.0` → `v0.6.1` → check → téléchargement → pending →
+Première mise à jour réelle = occasion du **test update de bout en bout** :
+check → téléchargement → pending →
 application au restart (swap Windows, exec Linux réels) ; auto-update en
 arrière-plan (thread 24 h) sur une vraie installation.
-
-### 0.7 — exe standalone, installation unique
-
-Un seul fichier par plateforme : le tray avec l'archive app embarquée (footer
-`ZRASTB01`), qui **installe** (extraction directe à l'emplacement fixe) puis
-lance la copie installée ; instance déjà installée → relance de celle-ci,
-ou **re-run = upgrade** si l'archive embarquée est plus récente (posée en
-pending — même mécanique que l'update 5.4 — appliquée tout de suite si
-aucune instance ne vit, sinon à l'arrêt du tray ou depuis la console).
-**Plus de mode portable** : la notion disparaît avec l'exe autoportant — la
-case d'installation à l'onboarding et le bouton « Installer sur ce poste » de
-la console aussi, l'état « layout app non installé » ne peut plus exister.
-Un seul asset de release par plateforme (plus de zip, plus de binaire nu) ;
-l'update télécharge l'exe standalone et relit son archive embarquée.
-Téléchargement optionnel du tray par `npm run setup` supprimé avec l'asset nu.
-Implémenté et testé en réel sur Windows (extraction à la cible, redirection,
-re-run upgrade de bout en bout) — en attente de release.
