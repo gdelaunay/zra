@@ -14,6 +14,7 @@
 
 import { ZedControlError } from './driver.js'
 import { tr } from '../i18n.js'
+import { normPath } from '../threads-index.js'
 
 export class ZedControl {
   /**
@@ -122,15 +123,24 @@ export class ZedControl {
         }
         // Zed écrit la ligne du thread neuf tout de suite, mais sans session_id :
         // il ne le remplit qu'au premier message. La session, le shim l'a vue :
-        // on rattache la ligne neuve de cet agent à la dernière session neuve.
+        // on rattache la ligne neuve de cet agent à la dernière session neuve —
+        // mais, projet demandé, seulement si elle y a été ouverte : la dernière
+        // session de l'agent peut être celle d'un autre projet (vu en 0.6.0,
+        // PWA servie par le relais) et le rattachement serait faux, pas
+        // seulement l'avertissement du hub.
         if (fresh.size) {
           const draft = this.threads.threads.find((t) => !known.has(t.threadId) && !t.sessionId && t.agentId === agent.id)
           if (draft) {
-            const [sessionId, cwd] = [...fresh].at(-1)
-            this.log?.info(tr`Thread ${draft.threadId} sans session dans l'index de Zed : rattaché à ${sessionId}`)
-            this.threads.bindSession(draft.threadId, sessionId)
-            const thread = this.threads.getBySession(sessionId)
-            if (thread) return { thread, cwd }
+            const match = folderPaths
+              ? [...fresh].reverse().find(([, c]) => c && normPath(c) === normPath(folderPaths[0]))
+              : [...fresh].at(-1)
+            if (match) {
+              const [sessionId, cwd] = match
+              this.log?.info(tr`Thread ${draft.threadId} sans session dans l'index de Zed : rattaché à ${sessionId}`)
+              this.threads.bindSession(draft.threadId, sessionId)
+              const thread = this.threads.getBySession(sessionId)
+              if (thread) return { thread, cwd }
+            }
           }
         }
         // La recette ouvre un thread avec le **dernier agent utilisé** dans Zed,
