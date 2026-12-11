@@ -7,9 +7,10 @@
 import { createRequire } from 'node:module'
 import { writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { homedir } from 'node:os'
 
 const require = createRequire(import.meta.url)
-const sharp = require('C:/Users/Goulwen/.pi/agent/npm/node_modules/sharp')
+const sharp = require(join(homedir(), '.pi/agent/npm/node_modules/sharp'))
 
 const OUT = 'zra-client/icons'
 const NEUTRE = '#ebdbb2' // gruvbox dark fg
