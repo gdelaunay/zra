@@ -1,6 +1,6 @@
 # ZRA — roadmap
 
-Version actuelle : **0.7.1**. Un numéro mineur par jalon (0.4, 0.5…) ; entre deux
+Version actuelle : **0.7.2**. Un numéro mineur par jalon (0.4, 0.5…) ; entre deux
 jalons, un numéro de correctif (0.5.1…) pour un lot retenu — corrections comme
 petites fonctions — quand ce lot est fini. L'historique est dans `CHANGELOG.md`.
 
@@ -21,6 +21,7 @@ taggé** : une ou deux phrases de description du jalon + « See CHANGELOG.md »
 - **0.6 — `zra-tray`** (fait — tray natif deux modes, distribution binaire, tests réels sur les quatre plateformes ; voir `CHANGELOG.md`) ;
 - **0.7 — exe standalone** (fait — un seul asset d'installation par plateforme, fin du mode portable, re-run = upgrade ; update 0.6.0 → 0.7.0 validée en réel, zip de compat rattaché ; voir `CHANGELOG.md`) ;
 - **0.7.1** (fait — bit exécutable des extractions zip sous Linux, zip de compat rattaché par la CI ; voir `CHANGELOG.md`) ;
+- **0.7.2** (fait — canal dev, retour au stable, remplacement propre de `app/` à l'update ; voir `CHANGELOG.md`) ;
 
 ---
 

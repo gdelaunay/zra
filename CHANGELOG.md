@@ -2,6 +2,12 @@
 
 [English](https://forgejo.gdelaunay.fr/gdelaunay/zra/src/branch/main/CHANGELOG.en.md)
 
+## v0.7.2 — 2026-12-12 — Canal dev et remplacement propre de l'installation (`ee4386a`)
+
+- **Canal dev** : en plus du canal stable (défaut), le tray peut suivre les versions de test (`1.0.0-dev.N`, `1.0.0-rc.N`), comparées en semver. Case dans les paramètres avancés de l'onboarding, bouton « Passer au canal dev » dans la console, avec une confirmation d'avertissement. La CI publie les tags à suffixe en pré-version, que les installations stables ne voient pas.
+- **Retour au stable** : bouton « Revenir à la version stable » de la console. La dernière stable est téléchargée, même si elle est plus ancienne que la version de test, puis installée au prochain redémarrage. Les mises à jour automatiques, elles, ne font que monter.
+- **Remplacement propre de `app/`** : à l'update, le code livré est remplacé au lieu d'être copié par-dessus, donc les fichiers retirés par la nouvelle version disparaissent. L'ancien code est d'abord mis de côté : un fichier verrouillé ou une copie ratée remet l'installation en place. `.zra`, `zra.config.json`, les fichiers ajoutés par l'utilisateur et le dossier config utilisateur ne sont pas touchés. L'exe et `app/` sont appliqués ensemble.
+
 ## v0.7.1 — 2026-12-06 — Bit exécutable des extractions zip (Linux) (`4bc109f`)
 
 - **Bit exécutable perdu à l’extraction zip (Linux)** : l’extraction ne restituait pas les modes Unix — le binaire extrait perdait son `+x`, tuant l’update (rename puis `exec` en EACCES, tray mort après « Appliquer et redémarrer ») comme l’install standalone neuve. L’extraction restitue maintenant le mode porté par l’archive, et `0755` est forcé aux points qui posent le binaire (application du pending, install et upgrade par re-run du stub).

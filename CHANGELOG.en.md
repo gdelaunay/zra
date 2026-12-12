@@ -2,6 +2,12 @@
 
 [Français](https://forgejo.gdelaunay.fr/gdelaunay/zra/src/branch/main/CHANGELOG.md)
 
+## v0.7.2 — 2026-12-12 — Dev channel and clean installation replacement (`ee4386a`)
+
+- **Dev channel**: besides the stable channel (default), the tray can follow test versions (`1.0.0-dev.N`, `1.0.0-rc.N`), compared as semver. Checkbox in the onboarding's advanced settings, "Switch to the dev channel" button in the console, with a warning confirmation. The CI publishes suffixed tags as pre-releases, which stable installs don't see.
+- **Back to stable**: "Go back to the stable version" button in the console. The latest stable is downloaded, even when older than the test version, then installed at the next restart. Automatic updates still only go up.
+- **Clean replacement of `app/`**: on update, the shipped code is replaced instead of copied over, so files removed by the new version go away. The old code is first moved aside: a locked file or a failed copy puts the install back. `.zra`, `zra.config.json`, files added by the user and the user config folder are not touched. The exe and `app/` are applied together.
+
 ## v0.7.1 — 2026-12-06 — Executable bit in zip extractions (Linux) (`4bc109f`)
 
 - **Executable bit lost during zip extraction (Linux)**: extraction didn't restore Unix modes — the extracted binary lost its `+x`, killing updates (rename then `exec` failing with EACCES, tray dead after "Apply and restart") as well as fresh standalone installs. Extraction now restores the mode carried by the archive, and `0755` is forced at every point that places the binary (pending apply, stub install and re-run upgrade).
