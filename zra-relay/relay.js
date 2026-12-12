@@ -79,7 +79,7 @@ function refuse(socket, status, reason) {
  *        tests (les IP privées n'existent pas toutes sur la machine de test) ;
  *        `tls` : certificat et clé (lus par `readTls`), sinon HTTP simple.
  */
-export function createRelay({ staticDir = resolve(import.meta.dirname, '..', 'zra-client'), connect = netConnect, tls = null } = {}) {
+export function createRelay({ staticDir = resolve(import.meta.dirname, '..', 'zra-gpui', 'dist'), connect = netConnect, tls = null } = {}) {
   const serveStatic = createStaticHandler(staticDir)
 
   const handler = (req, res) => {

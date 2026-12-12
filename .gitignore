@@ -36,6 +36,8 @@ zra-daemon/test/fixtures/registry-linux/
 
 # build Rust du tray (binaire distribué prébuild, Cargo.lock committé)
 zra-tray/target/
+# build du client GPUI (wasm), sortie dans zra-gpui/dist/ (ignorée par `dist/`)
+zra-gpui/target/
 
 # notes privées de debug, non versionnées
 /_private/

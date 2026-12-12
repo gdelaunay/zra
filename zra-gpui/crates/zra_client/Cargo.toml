@@ -1,0 +1,20 @@
+[package]
+name = "zra_client"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "zra_client"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+log.workspace = true
+markdown = { path = "../markdown" }
+theme.workspace = true
+ui.workspace = true

@@ -1,8 +1,8 @@
 // Le service des statiques (`static.js`) — mode dev/repli.
 //
-// Trois choses à verrouiller : le bon MIME, `no-cache` partout (le service
-// worker gère le cache, le daemon ne doit jamais servir une version périmée),
-// et surtout l'absence de traversée de chemin.
+// Trois choses à verrouiller : le bon MIME, le cache (`immutable` pour un nom
+// hashé, `no-cache` sinon : jamais de version périmée du client), et surtout
+// l'absence de traversée de chemin.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -41,13 +41,13 @@ test('GET / sert index.html', async () => {
   assert.equal(text(res), readFileSync(join(ROOT, 'index.html'), 'utf8'))
 })
 
-test('CSP sur toutes les réponses : script-src self, pas d inline ni d externe', async () => {
+test('CSP sur toutes les réponses : script-src self + wasm, pas d inline ni d eval', async () => {
   for (const url of ['/', '/app.js', '/introuvable']) {
     const res = await call('GET', url)
     const csp = res.headers['content-security-policy']
     assert.ok(csp, url)
-    assert.match(csp, /script-src 'self'/)
-    assert.doesNotMatch(csp, /unsafe-inline.*script|script-src[^;]*unsafe/)
+    assert.match(csp, /script-src 'self' 'wasm-unsafe-eval';/)
+    assert.doesNotMatch(csp, /'unsafe-inline'[^;]*;?[^;]*script|script-src[^;]*'unsafe-(inline|eval)'/)
     assert.match(csp, /object-src 'none'/)
   }
 })
@@ -94,6 +94,13 @@ test('cache-control: no-cache et content-length exact sur chaque fichier servi',
     assert.equal(res.headers['cache-control'], 'no-cache', url)
     assert.equal(res.headers['content-length'], res.body.length, url)
   }
+})
+
+test('un nom hashé est immutable, servi avec le MIME wasm', async () => {
+  const res = await call('GET', '/client.0123456789abcdef.wasm')
+  assert.equal(res.status, 200)
+  assert.equal(res.headers['cache-control'], 'public, max-age=31536000, immutable')
+  assert.equal(res.headers['content-type'], 'application/wasm')
 })
 
 test('un fichier binaire passe intact', async () => {

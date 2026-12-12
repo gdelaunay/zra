@@ -66,7 +66,8 @@ export const DEFAULTS = {
    * et installation fonctionnent sans certificat).
    */
   serveStatic: true,
-  staticDir: 'zra-client',
+  // Sortie du build du client GPUI (`npm run build:client`).
+  staticDir: 'zra-gpui/dist',
   /**
    * Origines autorisées à ouvrir le WebSocket. Le navigateur n'applique pas la
    * same-origin policy aux WebSockets : sans cette liste, n'importe quelle page

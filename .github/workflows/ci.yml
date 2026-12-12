@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, gpui-client]
     paths-ignore:
       - '**.md'
       - 'LICENSE'
@@ -27,3 +27,21 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm audit --omit=dev
+
+  # Client GPUI (wasm) : lint de notre crate (la copie de `markdown` reste le
+  # code de Zed), puis build complet.
+  client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Toolchain Rust et wasm-bindgen
+        shell: bash
+        run: bash scripts/ci-client-tools.sh
+      - name: Clippy
+        working-directory: zra-gpui
+        run: cargo clippy --release --target wasm32-unknown-unknown -p zra_client --no-deps -- --deny warnings
+      - name: Build
+        run: node scripts/build-client.mjs

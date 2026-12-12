@@ -33,7 +33,7 @@
   // per-machine proxy): false. With zra-relay, no origin to declare: the relay
   // presents itself without Origin.
   "serveStatic": true,
-  "staticDir": "zra-client",
+  "staticDir": "zra-gpui/dist",
 
   // Origins allowed to open the WebSocket. Browsers do not apply the
   // same-origin policy to WebSockets: this list closes the channel to

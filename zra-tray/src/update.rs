@@ -427,7 +427,7 @@ pub(crate) fn copy_rec(src: &Path, dst: &Path) -> std::io::Result<()> {
 /// version) sont retirées à l'update : un fichier ajouté par l'utilisateur reste.
 const SHIPPED: [&str; 9] = [
     "zra-daemon",
-    "zra-client",
+    "zra-gpui",
     "zra-shim",
     "zra-relay",
     "i18n",

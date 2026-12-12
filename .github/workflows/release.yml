@@ -91,6 +91,14 @@ jobs:
         shell: bash
         run: cargo build --release --manifest-path zra-tray/Cargo.toml --target ${{ matrix.target }}
 
+      # Le wasm ne dépend pas de la plateforme, mais un build par job évite de
+      # passer des artefacts entre jobs (support inégal entre les deux forges).
+      - name: Client GPUI (wasm)
+        shell: bash
+        run: |
+          bash scripts/ci-client-tools.sh
+          node scripts/build-client.mjs
+
       - name: Exe standalone (app embarquée)
         shell: bash
         run: |

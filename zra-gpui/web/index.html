@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="fr">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=0, interactive-widget=resizes-content" />
+        <title>ZRA</title>
+        <style>
+            html, body { margin: 0; height: 100%; overflow: hidden; background: #282828; }
+            @media (prefers-color-scheme: light) { html, body { background: #fafafa; } }
+            /* Android Chrome surligne tout le canvas au tap. */
+            * { -webkit-tap-highlight-color: transparent; }
+            #boot-error { position: fixed; inset: 1rem; color: #fb4a35; font: 14px system-ui; white-space: pre-wrap; }
+        </style>
+        <script type="module" src="./{{BOOT}}"></script>
+    </head>
+    <body></body>
+</html>

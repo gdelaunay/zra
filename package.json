@@ -14,6 +14,7 @@
     "relay": "node --no-warnings zra-relay/index.js",
     "tray": "cargo run --manifest-path zra-tray/Cargo.toml",
     "mock": "node zra-client/tools/mock-server.mjs",
+    "build:client": "node scripts/build-client.mjs",
     "test": "node scripts/test.mjs",
     "fixture": "node --no-warnings scripts/make-fixture.mjs",
     "probe:agent": "node --no-warnings scripts/probe-agent.mjs",

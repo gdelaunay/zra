@@ -7,6 +7,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { connect } from 'node:net'
+import { join } from 'node:path'
 
 import { loadConfig } from '../config.js'
 import { startDaemon } from '../daemon.js'
@@ -171,15 +172,16 @@ test('bootstrap : Zed déjà lancé ne glisse pas un second `machine` avant `thr
 })
 
 test('statiques : le client est servi en mode dev, avec les bons types MIME (§1)', async (t) => {
-  await boot(t)
+  // Fixture plutôt que zra-gpui/dist : le client n'est pas buildé dans le job de tests.
+  await boot(t, { staticDir: join(import.meta.dirname, 'fixtures', 'static') })
   const index = await fetch(`http://${HOST}:${PORT}/`)
   assert.equal(index.status, 200)
-  assert.match(await index.text(), /<div id="app"/)
+  assert.match(await index.text(), /<title>zra<\/title>/)
 
-  const css = await fetch(`http://${HOST}:${PORT}/css/app.css`)
+  const css = await fetch(`http://${HOST}:${PORT}/sub/deep.css`)
   assert.equal(css.headers.get('content-type'), 'text/css; charset=utf-8')
-  const manifest = await fetch(`http://${HOST}:${PORT}/manifest.webmanifest`)
-  assert.equal(manifest.headers.get('content-type'), 'application/manifest+json; charset=utf-8')
+  const wasm = await fetch(`http://${HOST}:${PORT}/client.0123456789abcdef.wasm`)
+  assert.equal(wasm.headers.get('content-type'), 'application/wasm')
 
   assert.equal((await fetch(`http://${HOST}:${PORT}/nope.js`)).status, 404)
   // Traversée de chemin.

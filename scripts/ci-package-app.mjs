@@ -7,7 +7,7 @@
 //
 //   zra-<version>-<target>/
 //    ├── zra-tray[.exe]   ← point d'entrée (superviseur + onboarding)
-//    └── app/             ← daemon + client + shim + relay + i18n + package.json,
+//    └── app/             ← daemon + client (zra-gpui/dist) + shim + relay + i18n + package.json,
 //                           même version que le tray (gate tag == Cargo.toml)
 //
 // `app/` est la racine vue du daemon (config.js : ROOT = parent de
@@ -15,7 +15,7 @@
 // La config utilisateur (réglages + données précieuses) est créée à l'onboarding
 // dans le dossier config (installé : XDG/APPDATA) ou la racine (dépôt) — voir
 // config.js/config.rs. `.zra` est exclu de l'archive (PRUNE).
-// Zéro dépendance runtime : les quatre dossiers sont 100 % stdlib Node, pas
+// Zéro dépendance runtime : les dossiers Node sont 100 % stdlib, pas
 // de node_modules. Les scripts d'orchestration (setup/service) arrivent
 // avec l'onboarding grand public (étape 5.2).
 //
@@ -32,7 +32,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 /** Dossiers runtime embarqués dans app/ (même version, zéro dépendance).
  *  Toute entrée ajoutée à app/ se reporte dans SHIPPED (zra-tray/src/update.rs). */
-export const APP_DIRS = ['zra-daemon', 'zra-client', 'zra-shim', 'zra-relay']
+export const APP_DIRS = ['zra-daemon', 'zra-shim', 'zra-relay']
+
+/** Client GPUI buildé (`npm run build:client`), au même chemin relatif que
+ *  dans le dépôt : `staticDir` vaut `zra-gpui/dist` des deux côtés. */
+export const CLIENT_DIST = join('zra-gpui', 'dist')
 
 /** Dev-only, exclu de l'archive utilisateur (tests, fixtures, outils). */
 const PRUNE = new Set(['test', 'tools', 'node_modules', '.zra'])
@@ -110,6 +114,8 @@ export function stageApp({ root = ROOT, target, version = trayVersion(root), out
   const exe = target.includes('windows') ? '.exe' : ''
   const binary = join(root, 'zra-tray', 'target', target, 'release', `zra-tray${exe}`)
   if (!existsSync(binary)) throw new Error(`Binaire absent : ${binary} (cargo build --release --target ${target}).`)
+  const client = join(root, CLIENT_DIST)
+  if (!existsSync(join(client, 'index.html'))) throw new Error(`Client absent : ${client} (npm run build:client).`)
 
   const staging = join(outDir, `zra-${version}-${target}`)
   rmSync(staging, { recursive: true, force: true })
@@ -123,6 +129,7 @@ export function stageApp({ root = ROOT, target, version = trayVersion(root), out
       filter: (src) => !PRUNE.has(basename(src)),
     })
   }
+  cpSync(client, join(staging, 'app', CLIENT_DIST), { recursive: true })
   // Catalogue i18n : zra-daemon/i18n.js le lit à ROOT/i18n/en.json (app/i18n/).
   cpSync(join(root, 'i18n'), join(staging, 'app', 'i18n'), { recursive: true })
   // Le daemon lit ROOT/package.json pour sa version ; les exemples de config
