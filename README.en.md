@@ -52,6 +52,7 @@ ZRA observes and injects directly into the ACP stream between Zed and the agent 
 
 ```sh
 git clone https://forgejo.gdelaunay.fr/gdelaunay/zra.git && cd zra   # no npm install needed
+npm run build:client                 # builds the client (Rust + wasm-bindgen, see docs/en/client.md)
 npm run setup install apply          # wires agents in Zed (+ xwayland --apply on Linux/Wayland)
 npm run daemon                       # starts the daemon and prints the pairing code
 npm run service -- install --apply   # optional: automatic startup at session login
@@ -80,7 +81,7 @@ Full setup guide (Windows firewall, Wayland, VPN, HTTPS relay, certificates, uni
 | [`docs/en/limitations.md`](docs/en/limitations.md) | Known limitations and trade-offs |
 
 **Verified platforms**: Windows 11 and Linux (Ubuntu/GNOME/Wayland, Debian/KDE/X11, MX Linux/Xfce/X11), with Android.  
-**License**: [MIT](LICENSE) (third-party notices: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).
+**License**: [MIT](LICENSE), except the `zra-gpui/` client under [GPL-3](zra-gpui/LICENSE) (third-party notices: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).
 
 ---
 

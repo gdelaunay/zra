@@ -62,16 +62,16 @@ avec sa raison.
 leurs sessions. C'est ce qu'affiche `npm run setup`.
 
 `GET /zra-daemon` : marqueur public `{daemon:true}` — tout port, toute adresse,
-même derrière un en-tête de proxy (la PWA d'un poste distant doit pouvoir le
-lire). La PWA servie par le daemon reconnaît ainsi son origine au boot
-(`settings.js` : poste implicite sur cette origine). Ne révèle rien ; `Host` et
+même derrière un en-tête de proxy (le client d'un poste distant doit pouvoir le
+lire). Le client servi par le daemon reconnaît ainsi son origine au boot
+(`settings.rs` de `zra_core`, `settings.js` dans la PWA : poste implicite sur cette origine). Ne révèle rien ; `Host` et
 `Origin` restent vérifiés comme sur les autres routes.
 
 ## Le canal des shims
 
 Un deuxième chemin WebSocket sur le même port, **réservé à la loopback** :
 `ws://127.0.0.1:7777/shim`. C'est une conversation entre deux processus du même
-poste, distincte du `docs/fr/protocol.md` (qui ne décrit que la PWA ↔ daemon).
+poste, distincte du `docs/fr/protocol.md` (qui ne décrit que client ↔ daemon).
 
 ```
 shim → daemon   shim_hello · session · session_closed · session_replay · acp_update ·
@@ -83,7 +83,7 @@ daemon → shim   cmd { id, cmd: prompt|cancel|set_option|
 
 Deux traductions, et elles n'ont lieu que dans `shim-link.js` :
 
-- **`session_id` → `threadId`.** Le shim ne connaît que des sessions ACP, la PWA
+- **`session_id` → `threadId`.** Le shim ne connaît que des sessions ACP, le client
   que des `threadId`. Une session dont la ligne n'est pas encore dans
   `sidebar_threads` — Zed l'écrit avec un temps de retard — voit ses événements
   mis de côté puis rejoués dès que l'index la nomme.
@@ -91,13 +91,13 @@ Deux traductions, et elles n'ont lieu que dans `shim-link.js` :
   protocole ; le shim répond un `ack`.
 
 Le **tour et la file d'attente vivent dans le shim**, seul à voir le
-trafic réel. Le daemon n'en garde qu'un miroir pour la PWA
+trafic réel. Le daemon n'en garde qu'un miroir pour le client
 (`thread-state.js` → `mirror()`). Si le shim meurt, la file est perdue et le
 mobile en est averti par un `zra/notice` explicite.
 
 ## Client web, HTTPS, écoute
 
-- Le daemon sert `zra-client/` sur le même port que le WebSocket (`serveStatic`, `--no-static` pour s'en passer) ; le client peut aussi venir d'ailleurs et ouvrir un WebSocket vers chaque poste.
+- Le daemon sert `zra-gpui/dist` (`staticDir`, compilé par `npm run build:client`) sur le même port que le WebSocket (`serveStatic`, `--no-static` pour s'en passer) ; le client peut aussi venir d'ailleurs et ouvrir un WebSocket vers chaque poste.
 - HTTPS (installation de la PWA, service worker) : reverse proxy devant le daemon, ou `"tls": { "cert", "key" }` (`docs/fr/deploy.md` §4).
 - `allowedOrigins` : origines autorisées sur `/ws`, en seconde ligne derrière l'appairage ; les origines propres du daemon sont ajoutées d'office, une requête sans `Origin` est acceptée.
 - Écoute (loopback, réseau local, tunnel, jamais `0.0.0.0`) et appairage : `docs/fr/architecture.md` et `docs/fr/deploy.md`.

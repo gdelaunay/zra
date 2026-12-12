@@ -38,8 +38,11 @@ Deux voies équivalentes (elles exécutent les mêmes étapes sous le capot) :
   le démarrage automatique. L'icône apparaît dans la zone de notification et
   affiche l'URL du poste ainsi que le code d'appairage (`docs/fr/tray.md`).
 - **Depuis le dépôt git (CLI)** : les scripts affichent ce qui serait fait par
-  défaut et n'agissent qu'avec `apply` / `--apply`.
+  défaut et n'agissent qu'avec `apply` / `--apply`. Le client se compile une
+  fois (toolchain Rust de `zra-gpui/rust-toolchain.toml` et `wasm-bindgen`,
+  voir `docs/fr/client.md`).
   ```bash
+  npm run build:client                 # compile le client dans zra-gpui/dist
   npm run setup install apply          # shime les agents dans Zed + raccourcis clavier
   npm run daemon                       # écoute loopback + réseau local (+ tunnel)
   npm run daemon:dev                   # loopback seule (développement)
@@ -213,7 +216,7 @@ ouvert :
 
 ### 4.2 Un reverse proxy par poste (alternative sans relais)
 
-Le homelab sert la PWA statique (`zra.exemple.fr` → dossier `zra-client/`) et
+Le homelab sert le client statique (`zra.exemple.fr` → dossier `zra-gpui/dist/`) et
 déclare **un sous-domaine par poste** (`zra-dell.exemple.fr` →
 `http://192.168.1.20:7777`, WebSockets + SSL activés). Sur chaque poste,
 déclarer l'origine du client dans `zra.config.json` :

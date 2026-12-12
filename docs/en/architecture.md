@@ -2,11 +2,11 @@
 
 ZRA (Zed Remote Agent) lets you follow and drive, from a phone, the ACP agent threads open in the Zed editor: thread list, live stream, sending messages, answering permissions and agent questions, opening a session.
 
-The details are elsewhere: `docs/en/README.md` (index), `docs/en/protocol.md` (PWA ↔ daemon protocol), `docs/en/deploy.md` (setup), `docs/en/tray.md`, `docs/en/daemon.md`, `docs/en/shim.md`, `docs/en/client.md` (one component each), `docs/en/zed.md` (mapping to Zed).
+The details are elsewhere: `docs/en/README.md` (index), `docs/en/protocol.md` (client ↔ daemon protocol), `docs/en/deploy.md` (setup), `docs/en/tray.md`, `docs/en/daemon.md`, `docs/en/shim.md`, `docs/en/client.md` (one component each), `docs/en/zed.md` (mapping to Zed).
 
 ## Principle
 
-ZRA relays what passes between Zed and the agent as is, and adds what comes from the phone. Anything Zed can display, the PWA can display: no per-agent adapter, no proprietary format read, no diff computed by ZRA (diffs, terminals and statuses are already in ACP). The shim is **fail-open**: daemon missing or slow, it stays a transparent pipe; ZRA must never break Zed.
+ZRA relays what passes between Zed and the agent as is, and adds what comes from the phone. Anything Zed can display, the client can display: no per-agent adapter, no proprietary format read, no diff computed by ZRA (diffs, terminals and statuses are already in ACP). The shim is **fail-open**: daemon missing or slow, it stays a transparent pipe; ZRA must never break Zed.
 
 Out of scope: replacing Zed's panel on desktop, editing code on mobile, running an agent without Zed.
 
@@ -22,7 +22,7 @@ flowchart LR
     Daemon -. "read" .-> Cfg[Zed settings.json<br/>keymap.json]
     Daemon -- "keystrokes<br/>PowerShell / xdotool" --> Zed
   end
-  PWA[zra-client<br/>PWA on the phone] -- "HTTP: static files<br/>WebSocket /ws" --> Daemon
+  PWA[zra-gpui<br/>wasm client on the phone] -- "HTTP: static files<br/>WebSocket /ws" --> Daemon
   PWA -. "homelab variant:<br/>wss /to/<ip>/ws" .-> Relay[zra-relay<br/>optional, one for the LAN]
   Relay -. "ws /ws<br/>private IPs" .-> Daemon
 ```
@@ -33,13 +33,14 @@ flowchart LR
 |---|---|---|
 | `zra-shim/` | ACP proxy. Zed launches it instead of the agent — node preload in the original `registry` entry (npx agents), or `… (zra)` entry in `agent_servers` (binaries) —, it launches the real agent and copies frames both ways. It observes the stream, publishes it to the daemon, and injects what comes from the phone. | That of the thread in Zed |
 | `zra-daemon/` | The machine's HTTP + WebSocket server. Holds the thread index, routes messages between shims and clients, handles pairing, drives the Zed window with the keyboard. | Long-running, one per machine |
-| `zra-client/` | PWA in plain JavaScript, no build. Served by the daemon, by the relay or by any static server. Can follow several machines. | The phone's browser |
+| `zra-gpui/` | Client in Rust compiled to wasm (GPUI, Zed's UI library; GPL-3 license). Crates `zra_core` (protocol, link, state, no gpui) and `zra_client` (interface, web layer). Built into `zra-gpui/dist` by `npm run build:client`, served by the daemon, by the relay or by any static server. Can follow several machines. Rewrite in progress (`PLAN-GPUI.md`). | The phone's browser |
+| `zra-client/` | PWA in plain JavaScript, no build: functional reference for `zra-gpui` until parity, no longer served by default. | — |
 | `zra-relay/` | Optional HTTPS relay (`npm run relay`), for the homelab: serves the PWA and relays `wss://<host>/to/<ip>[:<port>]/ws` → `ws://<ip>:<port>/ws` (7777 by default), as a transparent pipe. Literal private IPs only; the request to the machine goes without `Origin` (a native client for the daemon: nothing to declare on the machines). Pairing crosses end-to-end. HTTP behind the homelab's proxy, or standalone HTTPS (`ZRA_RELAY_TLS_CERT`/`KEY`, reloaded live). | Long-running, one for the LAN, optional |
 | `zra-tray/` | Native Rust binary (`docs/en/tray.md`). Supervises `zra-daemon` (**machine** mode) or `zra-relay` (**relay** mode), displays the notification icon (or runs `--headless`), serves the onboarding wizard and the local management console, and handles self-install, updates and uninstall. | User session (or systemd service with linger) |
 
 `scripts/` holds installation (`setup`), the service (`service`), pairing (`pair`) and keyboard tuning (`zed`).
 
-i18n: all bricks share the same mechanism — French reference strings in the code, English catalogs (`i18n/en.json` for daemon/shim/relay/scripts, `zra-client/js/en.js` for the PWA, `zra-tray/i18n/en.json` for the tray), language via `ZRA_LANG` or the system/browser locale. `scripts/i18n-test.mjs` checks completeness across every brick.
+i18n: all bricks share the same mechanism — French reference strings in the code, English catalogs (`i18n/en.json` for daemon/shim/relay/scripts, `zra-client/js/en.js` for the PWA, `zra-gpui/i18n/en.json` for the GPUI client, `zra-tray/i18n/en.json` for the tray), language via `ZRA_LANG` or the system/browser locale. `scripts/i18n-test.mjs` checks completeness across every brick.
 
 ## The exchanges
 
@@ -60,10 +61,10 @@ i18n: all bricks share the same mechanism — French reference strings in the co
 - Daemon → shim: `cmd` (`prompt`, `cancel`, `set_option`, `respond_permission`, `respond_elicitation`, `cancel_queued`), acknowledged by `ack`.
 - Daemon side: `zra-daemon/shim-link.js` (`ShimHost`) and `zra-daemon/shim-registry.js`.
 
-### PWA ↔ daemon: HTTP and WebSocket `/ws`
+### Client ↔ daemon: HTTP and WebSocket `/ws`
 
-- Same port for everything (7777 by default). HTTP serves `zra-client/` (`zra-daemon/static.js`) and answers `GET /zra-daemon` → `{daemon:true}`: a public marker (any port, any address) by which the PWA served by the daemon recognizes its origin — implicit machine, no port guesswork.
-- Through `zra-relay` (optional): the PWA is served by the relay (same origin, `/zra-relay` marker detected at boot) and opens `wss://<host>/to/<ip>[:<port>]/ws`. The relay targets the machine's private IP (port 7777 by default, or the route's), without `Origin` or proxy headers: the daemon treats it as a native client, pairing is required just like direct. A GET probe `/to/<ip>[:<port>]` (200/502/400/403) feeds the client's diagnosis (`link.js`).
+- Same port for everything (7777 by default). HTTP serves `zra-gpui/dist` (`staticDir`, `zra-daemon/static.js`) and answers `GET /zra-daemon` → `{daemon:true}`: a public marker (any port, any address) by which the client served by the daemon recognizes its origin — implicit machine, no port guesswork.
+- Through `zra-relay` (optional): the client is served by the relay (same origin, `/zra-relay` marker detected at boot) and opens `wss://<host>/to/<ip>[:<port>]/ws`. The relay targets the machine's private IP (port 7777 by default, or the route's), without `Origin` or proxy headers: the daemon treats it as a native client, pairing is required just like direct. A GET probe `/to/<ip>[:<port>]` (200/502/400/403) feeds the client's diagnosis (`link.rs` in `zra_core`, `link.js` in the PWA).
 - WebSocket: protocol described in `docs/en/protocol.md`. `zra-daemon/hub.js` is the only module that knows the clients.
 - ACP events are rebroadcast as is in numbered `acp_event`s (`seq`). A ring buffer per thread (`zra-daemon/ring-buffer.js`, 2,000 events) allows resuming after a drop.
 - HTTP routes reserved to loopback: `/status`, `/pair`, `/pair/rotate`, `/pair/revoke` (used by `npm run setup` and `npm run pair`).
@@ -116,7 +117,7 @@ Thread states: **live** (a shim holds its session: real-time stream, direct writ
 | Node ≥ 24 | `node:sqlite`, global `WebSocket` | Enforced by `engines` and `.npmrc` |
 | Windows: PowerShell, `schtasks`; Linux: `xdotool`, `pgrep`, systemd or XDG autostart | Keyboard, service | Detection centralized in `zra-daemon/platform.js` |
 
-No npm dependency in production. In development: `jsdom` (tests).
+No npm dependency in production. In development: `jsdom` (tests). The GPUI client depends on Zed crates (`gpui`, `ui`, `theme`…) pulled from git at a pinned revision (`zra-gpui/Cargo.toml`, `docs/en/zed.md`).
 
 ## Installation and service
 
@@ -160,7 +161,7 @@ Settled, not to be reopened without a new fact:
 - **Pairing**: single-use code, locked after 10 failures across all devices; `npm run pair` reopens it.
 - **Unpaired connections**: capped (8 per IP, 64 in total, cut at 120 s, 64 KB buffer).
 - **`zedControl.enabled`**: `true` by default (the "+" and reopening depend on it), warning at startup; `false` remains possible.
-- **Stack**: JavaScript ESM + JSDoc, Node ≥ 24, zero build, zero runtime dependency.
+- **Stack**: JavaScript ESM + JSDoc, Node ≥ 24, zero build, zero runtime dependency for daemon, shim and relay; client in Rust/GPUI compiled to wasm, tray in Rust.
 - **History**: `session/load`, never reading an agent's proprietary format.
 - **Injection**: only `acp` supported; `uia` and `auto` kept as experimental (`mock`: test stub).
 - **Frame recording**: disabled by default, `npm run setup -- install --record` for debugging.
@@ -174,7 +175,7 @@ On a new machine, after a Zed update or with a new agent. In order; if something
 1. `npm test` passes; `npm run probe:agent <agent>` does the handshake with the real agent through the shim.
 2. `npm run setup install apply`, then `npm run setup`: ZRA entries, resolved agents, keys in the keymap.
 3. In Zed, a thread with the ZRA entry behaves as with the original agent.
-4. `npm run daemon:dev`: the thread is **live** on `http://localhost:7777`, a prompt sent from Zed streams there.
+4. `npm run build:client`, then `npm run daemon:dev`: the thread is **live** on `http://localhost:7777`, a prompt sent from Zed streams there.
 5. A message sent from the PWA goes out and shows on both sides; a closed thread opens with its history.
 6. In a live thread: queue during a turn, Stop, mode and model, permission settled from the PWA then from Zed.
 7. Zed control: `npm run zed -- probe`, a project's **+**, reopening a closed thread (`npm run zed -- try <recipe>` for tuning).
@@ -187,9 +188,9 @@ On a new machine, after a Zed update or with a new agent. In order; if something
 | Daemon startup and wiring | `zra-daemon/index.js`, `zra-daemon/daemon.js` |
 | The protocol, server side | `zra-daemon/hub.js`, with `docs/en/protocol.md` |
 | ACP relay and injection | `zra-shim/index.js`, `zra-shim/acp.js` |
-| A thread's state, client side | `zra-client/js/store.js`, `zra-client/js/acp.js` |
-| Rendering | `zra-client/js/views/thread.js`, `views/entry.js`, `markdown.js` |
+| A thread's state, client side | `zra-gpui/crates/zra_core/src/store.rs`, `timeline.rs` (reference PWA: `zra-client/js/store.js`, `acp.js`) |
+| Rendering | Reference PWA: `zra-client/js/views/thread.js`, `views/entry.js`, `markdown.js` |
 | Paths and tools per OS | `zra-daemon/platform.js` |
 | An end-to-end scenario without Zed | `zra-daemon/test/e2e-shim.test.mjs` (real daemon, real shim, stub agent) |
 
-Testing without Zed: `npm run daemon:dev -- --injection mock`, or `npm run mock` (PWA stub server). Tests: `npm test` (about 70 s).
+Testing without Zed: `npm run daemon:dev -- --injection mock`, or `npm run mock` (stub daemons serving the client). Tests: `npm test` (about 70 s), `cargo test -p zra_core` in `zra-gpui/`.

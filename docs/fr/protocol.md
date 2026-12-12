@@ -1,6 +1,6 @@
-# ZRA — contrat technique PWA ↔ daemon
+# ZRA — contrat technique client ↔ daemon
 
-Ce document est **suffisant pour écrire `zra-daemon` sans lire le code de la PWA**.
+Ce document est **suffisant pour écrire `zra-daemon` sans lire le code du client**.
 Il décrit le seul point de contact entre les deux : un WebSocket JSON sur `:7777`.
 
 - `docs/fr/architecture.md` dit *pourquoi* et *comment* côté poste (shim, index SQLite, injection).
@@ -10,6 +10,8 @@ Il décrit le seul point de contact entre les deux : un WebSocket JSON sur `:777
   `zra-client/js/mock/mock-link.js`. Ce qu'ils font est, par construction, ce que
   la PWA attend — les tests de `zra-client/test/mock-daemon.test.mjs` verrouillent
   ce comportement.
+- Client GPUI : `zra-gpui/crates/zra_core` (`protocol.rs`, `link.rs`, `store.rs`),
+  testé par `cargo test -p zra_core`.
 - Implémentation réelle : `zra-daemon/`, avec `zra-daemon/test/protocol.test.mjs`
   comme suite de conformité (§8).
 
@@ -22,7 +24,7 @@ Statut : **v1**. Tout changement ici doit être répercuté dans le bouchon.
 | | |
 |---|---|
 | API | un seul WebSocket : `ws://<hôte>:7777/ws`, ou `wss://` si le daemon a un certificat |
-| Statiques | le daemon sert `zra-client/` tel quel sur `GET http://<hôte>:7777/` (`serveStatic: false` pour le servir ailleurs) |
+| Statiques | le daemon sert `zra-gpui/dist` tel quel sur `GET http://<hôte>:7777/` (`serveStatic: false` pour le servir ailleurs) |
 | Écoute | `127.0.0.1` + réseau local + tunnel éventuel, **jamais** `0.0.0.0` |
 | Origine | allowlist stricte sur le handshake ; une requête sans `Origin` est acceptée |
 | Auth | appairage hors loopback : `hello.token`, sinon `auth_required` puis `pair` (§3) |
@@ -42,7 +44,8 @@ daemon :
 
 **Types MIME** à servir correctement quand les statiques sont activées, sinon les
 modules ne chargent pas : `.js → text/javascript`, `.css → text/css`,
-`.webmanifest → application/manifest+json`, `.svg → image/svg+xml`.
+`.webmanifest → application/manifest+json`, `.svg → image/svg+xml`,
+`.wasm → application/wasm`, `.ttf → font/ttf`.
 
 ### Cycle de vie de la connexion
 

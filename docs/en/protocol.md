@@ -1,6 +1,6 @@
-# ZRA — PWA ↔ daemon technical contract
+# ZRA — client ↔ daemon technical contract
 
-This document is **enough to write `zra-daemon` without reading the PWA code**.
+This document is **enough to write `zra-daemon` without reading the client code**.
 It describes the only point of contact between the two: a JSON WebSocket on `:7777`.
 
 - `docs/en/architecture.md` says *why* and *how* on the machine side (shim, SQLite index, injection).
@@ -10,6 +10,8 @@ It describes the only point of contact between the two: a JSON WebSocket on `:77
   `zra-client/js/mock/mock-link.js`. What they do is, by construction, what
   the PWA expects — the tests in `zra-client/test/mock-daemon.test.mjs` lock
   this behavior.
+- GPUI client: `zra-gpui/crates/zra_core` (`protocol.rs`, `link.rs`, `store.rs`),
+  tested by `cargo test -p zra_core`.
 - Real implementation: `zra-daemon/`, with `zra-daemon/test/protocol.test.mjs`
   as the compliance suite (§8).
 
@@ -22,7 +24,7 @@ Status: **v1**. Any change here must be carried over to the stub.
 | | |
 |---|---|
 | API | a single WebSocket: `ws://<host>:7777/ws`, or `wss://` if the daemon has a certificate |
-| Static files | the daemon serves `zra-client/` as is on `GET http://<host>:7777/` (`serveStatic: false` to serve it elsewhere) |
+| Static files | the daemon serves `zra-gpui/dist` as is on `GET http://<host>:7777/` (`serveStatic: false` to serve it elsewhere) |
 | Listening | `127.0.0.1` + local network + optional tunnel, **never** `0.0.0.0` |
 | Origin | strict allowlist on the handshake; a request without `Origin` is accepted |
 | Auth | pairing outside loopback: `hello.token`, otherwise `auth_required` then `pair` (§3) |
@@ -42,7 +44,8 @@ daemon:
 
 **MIME types** to serve correctly when static files are enabled, otherwise the
 modules do not load: `.js → text/javascript`, `.css → text/css`,
-`.webmanifest → application/manifest+json`, `.svg → image/svg+xml`.
+`.webmanifest → application/manifest+json`, `.svg → image/svg+xml`,
+`.wasm → application/wasm`, `.ttf → font/ttf`.
 
 ### Connection lifecycle
 

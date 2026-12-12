@@ -77,7 +77,7 @@ Ce dont ZRA dépend dans Zed, et où le vérifier dans ses sources. Sert à l'au
 | Message du mobile affiché dans Zed (`user_message_chunk` synthétique) | `zra-shim/acp.js` | `crates/acp_thread/src/acp_thread.rs` : `handle_session_update`, `push_user_content_block_with_protocol_id` |
 | Tour lancé depuis le mobile, vu de Zed (`limitations.md`) | `zra-shim/acp.js` | `crates/acp_thread/src/acp_thread.rs` : `uses_reported_activity`, `status` |
 | Mode, modèle, options : projection et changement | `zra-shim/acp.js` (`projectOptions`, `applyOption`) | `crates/agent_servers/src/acp/v1.rs` : `config_state`, `ConfigOptions::set_config_option`, `AcpSessionModes` ; `crates/acp_thread/src/config_options.rs` |
-| Sortie des terminaux : réponses à `terminal/*`, ou `_meta` des tool calls | `zra-shim/acp.js` (`publishTerminal`), `zra-client/js/acp.js` (`terminalMeta`) | `crates/agent_servers/src/acp/v1.rs` : `handle_terminal_output` ; `_meta.terminal_info`, `terminal_output`, `terminal_exit` dans `handle_session_notification` |
+| Sortie des terminaux : réponses à `terminal/*`, ou `_meta` des tool calls | `zra-shim/acp.js` (`publishTerminal`), `zra-client/js/acp.js` (`terminalMeta`), `zra_core/src/timeline.rs` | `crates/agent_servers/src/acp/v1.rs` : `handle_terminal_output` ; `_meta.terminal_info`, `terminal_output`, `terminal_exit` dans `handle_session_notification` |
 | Relecture d'un thread fermé : client ACP jetable, `session/load`, capacités de Zed (dont `_meta.terminal_output`), environnement du projet (shell de connexion et direnv sous Linux et macOS ; sous Windows, celui de la session, comme Zed). Sans serveurs MCP, par choix (`docs/fr/limitations.md`) | `zra-daemon/session-loader.js`, `acp-client.js`, `shell-env.js` | `crates/agent_servers/src/acp/v1.rs` : `load_session`, `session_directories_from_work_dirs`, `client_capabilities_for_agent` ; `crates/project/src/environment.rs` : `local_directory_environment`, `load_direnv_environment` ; `crates/util/src/shell_env.rs` : `capture` |
 
 ### Interface : PWA ↔ panneau agent
@@ -87,7 +87,7 @@ Comportement seulement ; l'apparence : galeries et écarts volontaires dans `ref
 | PWA (`zra-client/js/`) | Côté Zed |
 |---|---|
 | Liste des threads, par projet (`views/threads.js` : `threadRow`, `projectHead` ; `format.js` : `relTime`, `projectOf`) | `crates/sidebar/src/sidebar.rs` : `rebuild_contents`, `thread_display_time`, `render_thread`, `render_project_header` ; `crates/project/src/project.rs` : `ProjectGroupKey::display_name` ; `crates/agent_ui/src/threads_archive_view.rs` : `format_history_entry_timestamp` |
-| Fil : réduction des `session/update` (`acp.js` : `Timeline.apply`) | `crates/acp_thread/src/acp_thread.rs` : `handle_session_update`, `upsert_tool_call`, `update_tool_call`, `can_merge_message_chunks` |
+| Fil : réduction des `session/update` (`acp.js` : `Timeline.apply` ; `timeline.rs` : `Timeline::apply`) | `crates/acp_thread/src/acp_thread.rs` : `handle_session_update`, `upsert_tool_call`, `update_tool_call`, `can_merge_message_chunks` |
 | Message de l'utilisateur, de l'agent (`views/entry.js` : `userMsg`, `agentMsg`) | `render_entry`, `render_message_content` |
 | Réflexions (`thoughtMsg`) : marges horizontales 20 px comme les autres entrées (dans Zed, chunk du message assistant `px_5`) | `render_thinking_block` ; `crates/agent_ui/src/entry_view_state.rs` : `auto_expand_streaming_thought` |
 | Tool calls : deux dispositions (ligne simple / carte), en-tête, échec en croix, dépliement (`toolCall`) ; icônes par kind (`TOOL_KIND_ICON` : `read`/`search` → loupe `ToolSearch`) ; pas de blocs « Entrée/Sortie brute » sur les cartes gérées : le brut n'est rendu que pour les événements non reconnus (`rawCard`) — écart ZRA (Zed : « View Raw Input », `conversation_view/thread_view.rs:9731`) | `render_tool_call`, `render_tool_call_label`, `render_tool_call_content` ; réglages `expand_edit_card`, `expand_terminal_card` |
@@ -127,6 +127,16 @@ Apparence : galerie `reference/zed-ui/settings-window.html` et écarts dans `zed
 | Contrôles des settings : Switch (piste 32×20, pouce 12, conteneur 38×26), dropdowns 28 px à menu coches, champs 32 px rayon 6 ; boutons texte 28 px (écart tactile ZRA, Zed : Default 22) | `crates/ui/src/components/toggle.rs` (`Switch`) ; `settings_ui/src/components/dropdown.rs` (`EnumVariantDropdown`), `input_field.rs` (`SettingsInputField`) ; `button_like.rs` (`ButtonSize::Medium`) |
 | Modale de confirmation (`ui.js` : `confirmDialog`) : dialogue centré 320 px (`w_80`, vérifié), `elevation_3` (vérifié), scrim noir 20 % (vérifié), pile de boutons pleine largeur 28 px, Entrée confirme / Échap annule ; s'empile sur la fenêtre de settings. Écart ZRA de sévérité : icône en tête + action teintée accent/warning/error (Zed ignore le `PromptLevel`) ; suppressions en critical (bouton rouge) | `crates/ui_prompt/src/ui_prompt.rs` : `ZedPromptRenderer`, `set_prompt_builder` ; gpui `Window::prompt` ; galerie section 9 |
 | Modale de formulaire (`ui.js` : `formDialog` ; `views/new-project.js`, `views/pair.js`) : composition ZRA sans équivalent Zed — surface `ui_prompt` 380 px, tête icône + titre + fermer, champs des settings pleine largeur, erreur en `Banner` Error, action unique Tinted Accent ; croix / Échap / backdrop ferment, Entrée valide | composition : `ui_prompt.rs` + `settings_ui/src/components/input_field.rs` + `crates/ui/src/components/banner.rs` ; galerie section 10 (écart ZRA documenté) |
+
+## Crates de Zed dans le client GPUI
+
+`zra-gpui` embarque du code de Zed, ce qui le place sous GPL-3 :
+
+- `gpui`, `gpui_platform`, `gpui_util`, `gpui_sum_tree` : dépôt `zed-industries/gpui`, révision `66c3bc7` ;
+- `ui`, `theme`, `rope`, `collections` : dépôt `zed-industries/zed`, révision `002a87b` ;
+- `markdown` : copie locale (`zra-gpui/crates/markdown`), sans le rendu mermaid.
+
+Révisions figées dans `zra-gpui/Cargo.toml` ; les monter se fait à la main, en recompilant le client et en relançant `cargo test -p zra_core`.
 
 ## Points de vigilance
 

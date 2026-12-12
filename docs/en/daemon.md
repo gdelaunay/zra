@@ -62,16 +62,16 @@ with its reason.
 their sessions. This is what `npm run setup` shows.
 
 `GET /zra-daemon`: public marker `{daemon:true}` — any port, any address,
-even behind a proxy header (the PWA of a remote machine must be able to read
-it). The PWA served by the daemon thus recognizes its origin at boot
-(`settings.js`: implicit machine on that origin). Reveals nothing; `Host` and
+even behind a proxy header (the client of a remote machine must be able to read
+it). The client served by the daemon thus recognizes its origin at boot
+(`settings.rs` in `zra_core`, `settings.js` in the PWA: implicit machine on that origin). Reveals nothing; `Host` and
 `Origin` are still checked like on the other routes.
 
 ## The shim channel
 
 A second WebSocket path on the same port, **reserved to loopback**:
 `ws://127.0.0.1:7777/shim`. It is a conversation between two processes on the same
-machine, separate from `docs/en/protocol.md` (which only describes PWA ↔ daemon).
+machine, separate from `docs/en/protocol.md` (which only describes client ↔ daemon).
 
 ```
 shim → daemon   shim_hello · session · session_closed · session_replay · acp_update ·
@@ -83,7 +83,7 @@ daemon → shim   cmd { id, cmd: prompt|cancel|set_option|
 
 Two translations, and they only happen in `shim-link.js`:
 
-- **`session_id` → `threadId`.** The shim only knows ACP sessions, the PWA
+- **`session_id` → `threadId`.** The shim only knows ACP sessions, the client
   only `threadId`s. A session whose row is not yet in
   `sidebar_threads` — Zed writes it with a delay — has its events
   set aside then replayed as soon as the index names it.
@@ -91,13 +91,13 @@ Two translations, and they only happen in `shim-link.js`:
   protocol code; the shim answers with an `ack`.
 
 The **turn and the queue live in the shim**, the only one to see the
-real traffic. The daemon only keeps a mirror of them for the PWA
+real traffic. The daemon only keeps a mirror of them for the client
 (`thread-state.js` → `mirror()`). If the shim dies, the queue is lost and the
 phone is warned by an explicit `zra/notice`.
 
 ## Web client, HTTPS, listening
 
-- The daemon serves `zra-client/` on the same port as the WebSocket (`serveStatic`, `--no-static` to do without); the client can also come from elsewhere and open a WebSocket to each machine.
+- The daemon serves `zra-gpui/dist` (`staticDir`, built by `npm run build:client`) on the same port as the WebSocket (`serveStatic`, `--no-static` to do without); the client can also come from elsewhere and open a WebSocket to each machine.
 - HTTPS (PWA installation, service worker): reverse proxy in front of the daemon, or `"tls": { "cert", "key" }` (`docs/en/deploy.md` §4).
 - `allowedOrigins`: origins allowed on `/ws`, as a second line behind pairing; the daemon's own origins are added automatically, a request without `Origin` is accepted.
 - Listening (loopback, local network, tunnel, never `0.0.0.0`) and pairing: `docs/en/architecture.md` and `docs/en/deploy.md`.

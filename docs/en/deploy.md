@@ -38,8 +38,11 @@ Two equivalent paths (running the same steps under the hood):
   appears in the notification area and shows the machine's URL and pairing code
   (`docs/en/tray.md`).
 - **From the git repository (CLI)**: scripts show a dry run by default and only
-  write changes with `apply` / `--apply`.
+  write changes with `apply` / `--apply`. The client is built once (Rust
+  toolchain from `zra-gpui/rust-toolchain.toml` and `wasm-bindgen`, see
+  `docs/en/client.md`).
   ```bash
+  npm run build:client                 # builds the client into zra-gpui/dist
   npm run setup install apply          # shims agents in Zed + keyboard shortcuts
   npm run daemon                       # listens on loopback + local network (+ tunnel)
   npm run daemon:dev                   # loopback only (development)
@@ -208,7 +211,7 @@ Characteristics:
 
 ### 4.2 One reverse proxy per machine (alternative without relay)
 
-The homelab serves the static PWA (`zra.example.com` → `zra-client/` folder)
+The homelab serves the static client (`zra.example.com` → `zra-gpui/dist/` folder)
 and defines **one subdomain per machine** (`zra-dell.example.com` →
 `http://192.168.1.20:7777`, WebSockets + SSL enabled). On each machine, declare
 the client origin in `zra.config.json`:

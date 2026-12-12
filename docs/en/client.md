@@ -1,8 +1,47 @@
-# zra-client — the PWA
+# ZRA clients
 
-ZRA's front end. **Zero build**: native HTML + CSS + ESM, served as is by
-`zra-daemon`, by `zra-relay` or by any static server
-(`docs/en/deploy.md` §4). No runtime dependency, no bundler, no framework.
+Two clients speak the same protocol (`docs/en/protocol.md`):
+
+- `zra-gpui/`: client in Rust compiled to wasm, on GPUI (Zed's UI library).
+  This is the one the daemon and the relay serve. Rewrite in progress, in lots
+  (`PLAN-GPUI.md`).
+- `zra-client/`: the JavaScript PWA, functional reference until parity. No
+  longer served by default.
+
+## zra-gpui — the GPUI client
+
+GPL-3 license (`zra-gpui/LICENSE`), required by the Zed crates it embeds
+(`docs/en/zed.md`).
+
+```
+zra-gpui/
+  Cargo.toml  rust-toolchain.toml  LICENSE
+  crates/
+    zra_core/    protocol, WebSocket link (state machine), ACP reduction, state, settings, i18n — no gpui
+    zra_client/  gpui binary: web layer (WebSocket, storage, wake), store entity, interface
+    markdown/    copy of Zed's crate, without mermaid
+  i18n/en.json  English catalog
+  web/          landing page and boot
+  dist/         build output (served)
+```
+
+- **Build**: `npm run build:client` (release), `npm run build:client -- --dev`
+  (`wasm-dev` profile, no LTO, much shorter). Prerequisites: the toolchain from
+  `rust-toolchain.toml` (target `wasm32-unknown-unknown`) and `wasm-bindgen-cli`
+  at the version of the `wasm-bindgen` crate in `Cargo.lock`
+  (`cargo install wasm-bindgen-cli --version <version>`).
+- **Development**: `npm run mock` serves `dist` against two stub daemons;
+  `?debug` in the URL sets console logs to debug level.
+- **Tests**: `cargo test -p zra_core` in `zra-gpui/` (native, no browser). The
+  platform (clock, storage, randomness) goes through the `Platform` trait,
+  faked in tests.
+- **i18n**: `tr!("French text")`, catalog `zra-gpui/i18n/en.json`, checked by
+  `scripts/i18n-test.mjs`.
+
+## zra-client — the PWA (reference)
+
+**Zero build**: native HTML + CSS + ESM, served as is by any static server
+(`npm run mock -- --static zra-client`, or the daemon's `staticDir`). No runtime dependency, no bundler, no framework.
 
 ```
 zra-client/
@@ -28,14 +67,16 @@ npm run mock        # http://127.0.0.1:7777 (DESK-ZED) + :7778 (LAPTOP-ZED)
 
 > **Always go through HTTP.** Opening `index.html` with a double click does not work:
 > the browser refuses ESM modules over `file://` (each local file is a
-> "null" origin). `npm run mock` serves the PWA, it is the only way to test.
+> "null" origin).
 
-Two mock modes, deliberately redundant:
+`npm run mock` serves the GPUI client (`zra-gpui/dist`, built by
+`npm run build:client -- --dev`); with `-- --static zra-client`, this PWA.
+Two mock modes for the PWA, deliberately redundant:
 
 | Mode | How | What it exercises |
 |---|---|---|
-| **Stub daemon** | `npm run mock`, then `http://127.0.0.1:7777/` | the whole real path: WebSocket, reconnection, `docs/en/protocol.md` |
-| **Full mock** | `http://127.0.0.1:7777/?mock=1` | the PWA alone, without WebSocket — handy for working on rendering |
+| **Stub daemon** | `npm run mock -- --static zra-client`, then `http://127.0.0.1:7777/` | the whole real path: WebSocket, reconnection, `docs/en/protocol.md` |
+| **Full mock** | `npm run mock -- --static zra-client`, then `http://127.0.0.1:7777/?mock=1` | the PWA alone, without WebSocket — handy for working on rendering |
 
 The two ports are **two simulated machines**, not two versions: one daemon runs
 per machine, the stub starts two to exercise multi-machine.

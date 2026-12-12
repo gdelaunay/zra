@@ -13,8 +13,8 @@ Index de la documentation technique et des commandes de ZRA.
 | [`tray.md`](tray.md) | `zra-tray` : binaire natif, modes poste et relais, onboarding, console de gestion, mises à jour, self-install et désinstallation |
 | [`daemon.md`](daemon.md) | `zra-daemon` : serveur du poste, index des threads, canal `/shim`, pilotage clavier de Zed |
 | [`shim.md`](shim.md) | `zra-shim` : proxy stdio ACP, preload des agents npx, entrées binaires, variables d'environnement |
-| [`client.md`](client.md) | `zra-client` : PWA sans build, modes mock, ossature de l'interface, thèmes, icônes, Web Push |
-| [`protocol.md`](protocol.md) | Contrat WebSocket entre la PWA et le daemon (messages, séquences, invariants) |
+| [`client.md`](client.md) | Clients : `zra-gpui` (GPUI wasm, en cours) et `zra-client` (PWA de référence), mock, ossature de l'interface, thèmes, icônes, Web Push |
+| [`protocol.md`](protocol.md) | Contrat WebSocket entre le client et le daemon (messages, séquences, invariants) |
 | [`acp.md`](acp.md) | Fiches ACP : méthodes v1 utilisées par ZRA et Zed, matrice de compatibilité des agents |
 | [`zed.md`](zed.md) | Correspondance avec Zed 1.28.1 : base SQLite, fichiers, clavier, ACP, audit de l'interface |
 | [`limitations.md`](limitations.md) | Ce qui n'est pas supporté, pourquoi, et pistes si le besoin apparaît |
@@ -45,7 +45,8 @@ npm run zed -- probe | recipes | try <recette> [--apply]   # mise au point du pi
 npm run probe:agent <agent>          # poignée de main ACP avec un agent à travers le shim
 
 # Développement et tests
-npm run mock                         # deux daemons bouchons (:7777 et :7778) pour tester la PWA sans Zed
+npm run build:client [-- --dev]      # compile le client GPUI (zra-gpui/dist), --dev : profil rapide
+npm run mock                         # deux daemons bouchons (:7777 et :7778) pour tester le client sans Zed
 npm test                             # suite complète (daemon, shim, PWA, relais, tray, i18n) — npm install requis pour jsdom
 ```
 
