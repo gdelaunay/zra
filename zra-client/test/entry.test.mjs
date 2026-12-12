@@ -395,8 +395,8 @@ test('tool call : terminal — cwd de l’agent, sinon le projet, sinon généri
   assert.equal(q(withCwd, '.cwd').textContent, '/home/user/projet', 'le cwd de l’agent prime (pi-acp)')
 
   timeline.terminals.set('t', { output: '', exitStatus: null, cwd: null })
-  const withProject = render(tool({ content: block }), { timeline, folderPaths: ['C:\\Users\\Goulwen\\Documents\\Dev\\zra'] }).node
-  assert.equal(q(withProject, '.cwd').textContent, 'C:\\Users\\Goulwen\\Documents\\Dev\\zra', 'claude-agent-acp : le projet du thread')
+  const withProject = render(tool({ content: block }), { timeline, folderPaths: ['C:\\Users\\dev\\zra'] }).node
+  assert.equal(q(withProject, '.cwd').textContent, 'C:\\Users\\dev\\zra', 'claude-agent-acp : le projet du thread')
 
   const generic = render(tool({ content: block }), { timeline }).node
   assert.equal(q(generic, '.cwd').textContent, 'Répertoire courant', 'le repli de Zed')
