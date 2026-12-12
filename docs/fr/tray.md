@@ -100,15 +100,26 @@ désactivées en layout dépôt git :
    Démarrer + clé `HKCU\…\Uninstall\ZRA` sous Windows. Une instance déjà
    installée est relancée telle quelle : les mises à jour passent par le canal
    des releases, pas par un re-téléchargement.
-2. **Mises à jour (`update.rs`)** : canal stable unique (dernière release
-   Forgejo, GitHub en repli). Vérification au démarrage et toutes les 24 h (si
+2. **Mises à jour (`update.rs`)** : deux canaux, sur les releases Forgejo
+   (GitHub en repli). **Stable** (défaut) : la dernière release sans suffixe.
+   **Dev** (case des paramètres avancés de l'onboarding, ou bouton « Passer au
+   canal dev » de la console) : la plus haute version semver, pré-versions
+   `-dev.N` et `-rc.N` comprises. Changer de canal abandonne une version déjà
+   téléchargée. Les mises à jour ne font que monter ; « Revenir à la version
+   stable » télécharge la dernière stable, même plus ancienne, installée au
+   prochain redémarrage. La CI marque en pré-version les tags à suffixe, que
+   `releases/latest` exclut. Vérification au démarrage et toutes les 24 h (si
    activée, défaut), ou bouton « Vérifier ». L'exe standalone de la version est
    téléchargé en arrière-plan, son archive embarquée extraite dans
    `.zra/updates/`, puis appliquée à l'arrêt ou au clic sur « Installer et
-   redémarrer » : `app/` est mis à jour en préservant le `.zra` jetable et la
-   config utilisateur ; sous Windows l'exécutable vivant est renommé puis
-   remplacé (nettoyé après sortie), sous Linux remplacé par `exec` en place
-   (même PID).
+   redémarrer ». Le code de `app/` est remplacé (`replace_app`) : les entrées
+   livrées (ancienne et nouvelle version) sont déplacées dans
+   `.zra/updates/old-<horodatage>/`, puis les nouvelles copiées, puis
+   l'ancien code supprimé ; un échec (fichier verrouillé, copie) remet
+   l'installation en place. `.zra`, `zra.config.json`, les fichiers ajoutés
+   par l'utilisateur et le dossier config utilisateur ne sont pas touchés.
+   Sous Windows l'exécutable vivant est renommé puis remplacé (nettoyé après
+   sortie), sous Linux remplacé par `exec` en place (même PID).
 3. **Désinstallation (`uninstall.rs`)** : arrête le service, retire le
    démarrage automatique (`service.mjs uninstall` / unité relais), dé-câble Zed
    (`setup.mjs uninstall`), retire le raccourci et la clé Windows, et supprime

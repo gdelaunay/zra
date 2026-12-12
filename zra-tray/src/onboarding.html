@@ -31,6 +31,7 @@
     --success: #b7bb26;
     --success-background: #322b11;
     --success-border: #4a4516;
+    --warning: #f9bd2f;
     --font-ui: "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
     --font-mono: "Lilex", ui-monospace, "Cascadia Mono", Consolas, monospace;
     --scrollbar-thumb-background: #a899844c;
@@ -68,6 +69,14 @@
   .ssh { display: flex; align-items: center; gap: 12px; margin: 22px 0 4px; }
   .ssh-label { font: 12px var(--font-mono); color: var(--text-muted); white-space: nowrap; }
   .divider-h { flex: 1; height: 1px; background: var(--border); opacity: .6; }
+  /* Section repliable : en-tête cliquable, chevron Zed (disclosure). */
+  .ssh-toggle { width: 100%; background: none; border: 0; padding: 0; cursor: pointer; gap: 6px; }
+  .ssh-toggle .disclosure { display: inline-flex; color: var(--text-muted); transition: transform 120ms; }
+  .ssh-toggle .disclosure svg { width: 14px; height: 14px; }
+  .ssh-toggle[aria-expanded="true"] .disclosure { transform: rotate(90deg); }
+  .ssh-toggle .divider-h { margin-left: 6px; }
+  .icon-warning { display: inline-flex; color: var(--warning); }
+  .icon-warning svg { width: 14px; height: 14px; }
   .srow { padding: 12px 0; border-bottom: 1px solid var(--border-variant); }
   .srow.last { border-bottom: 0; padding-bottom: 16px; }
   .srow-inner { display: flex; align-items: center; gap: 16px; }
@@ -233,6 +242,7 @@
       --success: #98971a;
       --success-background: #eef2d3;
       --success-border: #d8e0a3;
+      --warning: #a48819;
       --scrollbar-thumb-background: #7c6f644c;
       --scrollbar-thumb-hover-background: #2828284c;
     }
@@ -489,6 +499,21 @@
         </div>
       </div>
 
+      <div id="advanced-block">
+        <button class="ssh ssh-toggle" id="advanced-toggle" aria-expanded="false" aria-controls="advanced"><span class="disclosure" id="advanced-chevron"></span><span class="ssh-label" data-i18n>Paramètres avancés</span><span class="divider-h"></span></button>
+        <div class="hidden" id="advanced">
+          <div class="srow last">
+            <div class="srow-inner">
+              <div class="srow-text">
+                <div class="srow-title" data-i18n>Canal dev : versions de test</div>
+                <div class="srow-desc"><span data-i18n>Recevoir les versions en cours de développement. Elles peuvent contenir des bugs, et selon la version, revenir à la stable peut réinitialiser votre configuration et vos appareils appairés.</span></div>
+              </div>
+              <div class="srow-control"><span class="icon-warning" id="dev-warning-icon"></span><input type="checkbox" id="dev-channel"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="banner error hidden" id="error-banner"><span id="error-icon"></span><div id="error-text"></div></div>
       <div class="footer">
         <button class="btn primary" id="start" disabled data-i18n>Enregistrer et démarrer</button>
@@ -549,8 +574,9 @@
     undo: '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6.125 9.25001L3 6.125L6.125 3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 6.125H9.56251C10.0139 6.125 10.4609 6.21391 10.878 6.38666C11.295 6.55942 11.674 6.81262 11.9932 7.13182C12.3124 7.45102 12.5656 7.82997 12.7383 8.24703C12.9111 8.66408 13 9.11108 13 9.5625C13 10.0139 12.9111 10.4609 12.7383 10.878C12.5656 11.295 12.3124 11.674 11.9932 11.9932C11.674 12.3124 11.295 12.5656 10.878 12.7383C10.4609 12.9111 10.0139 13 9.56251 13H7.375" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     server: '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12.8 9H3.2C2.53726 9 2 9.44772 2 10V12C2 12.5523 2.53726 13 3.2 13H12.8C13.4627 13 14 12.5523 14 12V10C14 9.44772 13.4627 9 12.8 9Z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.8 3H3.2C2.53726 3 2 3.44772 2 4V6C2 6.55228 2.53726 7 3.2 7H12.8C13.4627 7 14 6.55228 14 6V4C14 3.44772 13.4627 3 12.8 3Z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 11H4.00667" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 5H4.00667" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     monitor: '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="3" width="12" height="8.5" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M6 14H10M8 11.5V14" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>',
+    chevronRight: '<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6.44653 4.16071L10.1608 8.00143L6.44653 11.8571" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   }
-  for (const [id, icon] of [['node-edit','pencil'],['node-banner-icon','warning'],['zed-banner-icon','warning'],['xwayland-warning-icon','warning'],['error-icon','warning'],['done-icon','check'],['cert-icon','folder'],['key-icon','folder'],['icon-poste','monitor'],['icon-relais','server']]) $(id).innerHTML = ICONS[icon]
+  for (const [id, icon] of [['advanced-chevron','chevronRight'],['dev-warning-icon','warning'],['node-edit','pencil'],['node-banner-icon','warning'],['zed-banner-icon','warning'],['xwayland-warning-icon','warning'],['error-icon','warning'],['done-icon','check'],['cert-icon','folder'],['key-icon','folder'],['icon-poste','monitor'],['icon-relais','server']]) $(id).innerHTML = ICONS[icon]
   document.querySelectorAll('.ibtn.reset').forEach((b) => b.innerHTML = ICONS.undo)
   document.querySelectorAll('.ibtn.toggle').forEach((b) => b.innerHTML = ICONS.pencil)
 
@@ -600,6 +626,8 @@
     // c'est une info, pas un choix.
     $('install-ssh').classList.toggle('hidden', !state.appLayout)
     $('install-row').classList.toggle('hidden', !state.appLayout)
+    // Canal dev : les mises à jour du tray n'existent qu'en layout archive.
+    $('advanced-block').classList.toggle('hidden', !state.appLayout)
     if (state.installTarget) {
       $('install-desc').textContent = tr`ZRA est installé dans ${state.installTarget}, avec un raccourci Menu Démarrer. Désinstallable proprement depuis la console de gestion.`
     }
@@ -953,6 +981,12 @@
     $(kind + '-pick').addEventListener('click', () => $(kind + '-file').click())
   }
 
+  $('advanced-toggle').addEventListener('click', () => {
+    const open = $('advanced-toggle').getAttribute('aria-expanded') !== 'true'
+    $('advanced-toggle').setAttribute('aria-expanded', String(open))
+    $('advanced').classList.toggle('hidden', !open)
+  })
+
   // --- Enregistrement ---------------------------------------------------------
   $('start').addEventListener('click', async () => {
     $('start').disabled = true
@@ -974,6 +1008,7 @@
       xwayland: state.mode === 'poste' && state.wayland && eff.xwayland,
       tlsCert: state.mode === 'poste' && https ? eff.certPath : null,
       tlsKey: state.mode === 'poste' && https ? eff.keyPath : null,
+      devChannel: state.appLayout && $('dev-channel').checked,
     }
     try {
       const res = await fetch('/done', { method: 'POST', body: JSON.stringify(payload) })

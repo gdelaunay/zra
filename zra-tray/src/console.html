@@ -30,6 +30,9 @@
     --success: #b7bb26;
     --success-background: #322b11;
     --success-border: #4a4516;
+    --warning: #f9bd2f;
+    --warning-background: #572e10;
+    --warning-border: #754916;
     --font-ui: "IBM Plex Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
     --font-mono: "Lilex", ui-monospace, "Cascadia Mono", Consolas, monospace;
     --scrollbar-thumb-background: #a899844c;
@@ -95,7 +98,22 @@
   .btn.primary:hover { background: color-mix(in srgb, var(--success) 32%, var(--editor-background)); }
   .btn.danger { border-color: var(--error-border); color: var(--error); }
   .btn.danger:hover { background: var(--error-background); }
+  .btn.tinted-warning { background: var(--warning-background); border-color: var(--warning-border); }
+  .btn.tinted-warning:hover { background: color-mix(in srgb, var(--warning) 18%, var(--warning-background)); }
   .btn:disabled { opacity: .45; cursor: default; }
+
+  /* Confirmation (reference/zed-ui/shared/settings.css, modale ui_prompt). */
+  .modal-scrim { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .2); z-index: 10; }
+  .modal-dialog {
+    display: flex; flex-direction: column; gap: 16px; width: 320px; padding: 16px;
+    background: var(--surface); border: 1px solid var(--border-variant); border-radius: 8px;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, .12), 0 3px 6px rgba(0, 0, 0, .08), 0 6px 12px rgba(0, 0, 0, .04), 0 1px 0 rgba(0, 0, 0, .12);
+  }
+  .modal-head { display: flex; align-items: center; gap: 6px; }
+  .modal-head svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--warning); }
+  .modal-detail { font-size: 12px; color: var(--text-muted); }
+  .modal-actions { display: flex; flex-direction: column; gap: 4px; }
+  .modal-actions .btn { width: 100%; height: 28px; padding: 0 8px; justify-content: center; }
 
   input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
 
@@ -167,6 +185,9 @@
       --success: #98971a;
       --success-background: #eef2d3;
       --success-border: #d8e0a3;
+      --warning: #a48819;
+      --warning-background: #faf2e6;
+      --warning-border: #f4e7d1;
       --scrollbar-thumb-background: #7c6f644c;
       --scrollbar-thumb-hover-background: #2828284c;
     }
@@ -239,9 +260,18 @@
         <div class="srow-inner">
           <div class="srow-text">
             <div class="srow-title" data-i18n>Mises à jour automatiques</div>
-            <div class="srow-desc"><span data-i18n>Canal stable unique : la dernière version est téléchargée en arrière-plan, puis installée au prochain arrêt ou redémarrage. Vos réglages et vos données sont conservés.</span></div>
+            <div class="srow-desc"><span data-i18n>La dernière version du canal est téléchargée en arrière-plan, puis installée au prochain arrêt ou redémarrage. Vos réglages et vos données sont conservés.</span></div>
           </div>
           <div class="srow-control"><input type="checkbox" id="auto-update" checked></div>
+        </div>
+      </div>
+      <div class="srow">
+        <div class="srow-inner">
+          <div class="srow-text">
+            <div class="srow-title" id="channel-title"></div>
+            <div class="srow-desc"><span id="channel-desc"></span></div>
+          </div>
+          <div class="srow-control"><button class="btn" id="channel-switch"></button></div>
         </div>
       </div>
       <div class="srow last">
@@ -501,6 +531,20 @@
     $('update-git').classList.toggle('hidden', upd.supported)
     if (!upd.supported) return
     $('auto-update').checked = upd.autoUpdate
+    // Version de test sur le canal stable (retour au stable dont le
+    // téléchargement a échoué) : le bouton de retour reste proposé.
+    const testBuild = upd.current?.includes('-') && !upd.pending
+    const dev = upd.channel === 'dev'
+    $('channel-title').textContent = dev ? tr`Canal dev : version de test` : tr`Canal stable`
+    $('channel-desc').textContent = dev
+      ? tr`Vous recevez les versions en cours de développement.`
+      : testBuild
+        ? tr`Une version de test est installée : revenez à la version stable pour la remplacer.`
+        : tr`Le canal dev donne accès aux versions en cours de développement, avant leur sortie stable.`
+    const sw = $('channel-switch')
+    sw.textContent = dev || testBuild ? tr`Revenir à la version stable` : tr`Passer au canal dev`
+    sw.classList.toggle('tinted-warning', !(dev || testBuild))
+    sw.dataset.to = dev || testBuild ? 'stable' : 'dev'
     $('update-versions').textContent = upd.current ? tr`actuelle ${upd.current}` : ''
     $('update-apply').classList.toggle('hidden', !upd.pending)
     const s = document.createElement('span')
@@ -542,6 +586,67 @@
       const body = await post('/update/toggle', { enabled: cb.checked })
       if (!body.ok) { showError(body.error); cb.checked = !cb.checked }
     } catch { showError(tr`Le tray ne répond plus.`); cb.checked = !cb.checked }
+  })
+
+  /** Confirmation façon Zed (PromptLevel::Warning si `warning`). Résout true si confirmé. */
+  function confirmModal({ title, detail, action, warning }) {
+    return new Promise(resolve => {
+      const scrim = document.createElement('div')
+      scrim.className = 'modal-scrim'
+      scrim.innerHTML = '<div class="modal-dialog" role="alertdialog" aria-modal="true">'
+        + '<div class="modal-head"></div><div class="modal-detail"></div>'
+        + '<div class="modal-actions"><button class="btn"></button><button class="btn"></button></div></div>'
+      const head = scrim.querySelector('.modal-head')
+      if (warning) head.innerHTML = ICONS.warning
+      head.append(title)
+      scrim.querySelector('.modal-detail').textContent = detail
+      const [cancel, ok] = scrim.querySelectorAll('.modal-actions .btn')
+      cancel.textContent = tr`Annuler`
+      ok.textContent = action
+      if (warning) ok.classList.add('tinted-warning')
+      const close = r => { scrim.remove(); document.removeEventListener('keydown', onKey); resolve(r) }
+      const onKey = e => { if (e.key === 'Escape') close(false) }
+      cancel.onclick = () => close(false)
+      ok.onclick = () => close(true)
+      scrim.onclick = e => { if (e.target === scrim) close(false) }
+      document.addEventListener('keydown', onKey)
+      document.body.append(scrim)
+      ok.focus()
+    })
+  }
+
+  $('channel-switch').addEventListener('click', async () => {
+    const btn = $('channel-switch')
+    const to = btn.dataset.to
+    clearBanners()
+    btn.disabled = true
+    try {
+      let confirmed
+      if (to === 'dev') {
+        confirmed = await confirmModal({
+          warning: true,
+          title: tr`Passer au canal dev ?`,
+          detail: tr`Vous recevrez les versions en cours de développement. Elles peuvent contenir des bugs, et selon la version, revenir à la stable peut réinitialiser votre configuration et vos appareils appairés.`,
+          action: tr`Passer au canal dev`,
+        })
+      } else {
+        const stable = await (await fetch('/update/stable')).json()
+        if (stable.error) { showError(stable.error); return }
+        confirmed = await confirmModal({
+          title: tr`Revenir à la version stable ${stable.version} ?`,
+          detail: tr`La version stable ${stable.version} sera installée au prochain redémarrage. Votre configuration et vos appareils appairés sont conservés.`,
+          action: tr`Revenir à la version stable`,
+        })
+      }
+      if (!confirmed) return
+      $('update-status').innerHTML = '<span>' + tr`Vérification en cours… (téléchargement si une version est disponible)` + '</span>'
+      const body = await post('/update/channel', { channel: to })
+      if (body.error && !body.channel) { showError(body.error); return }
+      upd = body
+      renderUpdate()
+      if (upd.error) showError(upd.error)
+      else if (upd.pending) showOk(tr`Version ${upd.pending} téléchargée, prête à installer.`)
+    } catch { showError(tr`Le tray ne répond plus.`) } finally { btn.disabled = false }
   })
 
   $('update-check').addEventListener('click', async () => {

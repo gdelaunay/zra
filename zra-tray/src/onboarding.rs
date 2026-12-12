@@ -39,6 +39,8 @@ struct DonePayload {
     tls_cert: Option<String>,
     #[serde(default)]
     tls_key: Option<String>,
+    #[serde(default)]
+    dev_channel: bool,
 }
 
 fn json_response(body: String) -> Response<std::io::Cursor<Vec<u8>>> {
@@ -186,6 +188,9 @@ pub fn run(paths: &Paths) -> TrayConfig {
                         serde_json::json!({ "ok": false, "error": tr!("Écriture impossible : {0}", e) }).to_string(),
                     ));
                     continue;
+                }
+                if payload.dev_channel {
+                    update::UpdateState::set_channel(paths, update::Channel::Dev);
                 }
                 // Installation (standalone, 0.7) : le stub a déjà extrait
                 // l'archive à l'emplacement fixe — l'exe courant EST la copie

@@ -98,13 +98,24 @@ operations that are disabled in a git repository layout:
    shortcut + `HKCU\…\Uninstall\ZRA` key on Windows. An already-installed
    instance is relaunched as-is: updates come through the release channel,
    not through re-downloading.
-2. **Updates (`update.rs`)**: single stable channel (latest Forgejo release,
-   GitHub as fallback). Checked at startup and every 24 h (when enabled,
+2. **Updates (`update.rs`)**: two channels, on the Forgejo releases (GitHub
+   as fallback). **Stable** (default): the latest release without a suffix.
+   **Dev** (box in the onboarding's advanced settings, or "Switch to the dev
+   channel" button in the console): the highest semver version, `-dev.N` and
+   `-rc.N` pre-releases included. Switching channel drops an
+   already-downloaded version. Updates only go up; "Go back to the stable
+   version" downloads the latest stable, even an older one, installed at the
+   next restart. The CI marks suffixed tags as pre-releases, which
+   `releases/latest` excludes. Checked at startup and every 24 h (when enabled,
    default), or via the "Check" button. The standalone exe of the version is
    downloaded in the background, its embedded archive extracted into
    `.zra/updates/`, then applied on quit or when clicking
-   "Install and restart": `app/` is updated while preserving the disposable
-   `.zra` and user config; on Windows the running executable is renamed then
+   "Install and restart". The code in `app/` is replaced (`replace_app`): the
+   shipped entries (old and new version) are moved to
+   `.zra/updates/old-<timestamp>/`, then the new ones copied, then the old
+   code deleted; a failure (locked file, copy) puts the install back.
+   `.zra`, `zra.config.json`, files added by the user and the user config
+   folder are not touched. On Windows the running executable is renamed then
    replaced (cleaned up after exit), on Linux replaced in place via `exec`
    (same PID).
 3. **Uninstall (`uninstall.rs`)**: stops the service, removes automatic startup

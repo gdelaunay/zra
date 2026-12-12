@@ -30,7 +30,8 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
-/** Dossiers runtime embarqués dans app/ (même version, zéro dépendance). */
+/** Dossiers runtime embarqués dans app/ (même version, zéro dépendance).
+ *  Toute entrée ajoutée à app/ se reporte dans SHIPPED (zra-tray/src/update.rs). */
 export const APP_DIRS = ['zra-daemon', 'zra-client', 'zra-shim', 'zra-relay']
 
 /** Dev-only, exclu de l'archive utilisateur (tests, fixtures, outils). */

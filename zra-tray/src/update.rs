@@ -1,12 +1,16 @@
-// Updates (5.4) : un seul canal — la dernière release stable des forges
-// (Forgejo source, GitHub miroir en repli). L'exe standalone (binaire tray +
+// Updates (5.4) : deux canaux — stable (dernière release sans suffixe) et dev
+// (plus haute version semver, pré-versions `-dev.N` et `-rc.N` comprises) —
+// lus sur les forges (Forgejo source, GitHub miroir en repli). Les updates
+// ne font que monter ; le retour au stable (action de la console) installe la
+// dernière stable, même plus ancienne. L'exe standalone (binaire tray +
 // archive « app » embarquée) est téléchargé en arrière-plan si les mises à
 // jour automatiques sont activées (défaut), puis appliqué au prochain arrêt
-// ou redémarrage : le code est remplacé, `app/.zra` et `app/zra.config.json`
-// sont préservés. Sous Windows l'exe vivant est verrouillé : il est renommé
-// (possible à chaud), le neuf posé à la place, l'ancien supprimé après exit
-// par un script détaché qui relance le tray. Sous Linux, `exec` remplace le
-// processus en place (même pid — l'unité systemd ne voit rien).
+// ou redémarrage : le code est remplacé (`replace_app`), `app/.zra` et
+// `app/zra.config.json` sont préservés. Sous Windows l'exe vivant est
+// verrouillé : il est renommé (possible à chaud), le neuf posé à la place,
+// l'ancien supprimé après exit par un script détaché qui relance le tray.
+// Sous Linux, `exec` remplace le processus en place (même pid — l'unité
+// systemd ne voit rien).
 //
 // Layout dépôt (contributeur) : pas d'update par le tray — le code vient de
 // git, l'écraser serait une surprise. La console le dit.
@@ -39,21 +43,79 @@ pub fn target_triple() -> Option<&'static str> {
     }
 }
 
-/// « v0.6.1 » → (0, 6, 1). Pré-release (« v0.6.0-dev ») : None — canal stable
-/// unique, les tags de test ne sont pas des mises à jour.
-pub fn parse_version(tag: &str) -> Option<(u32, u32, u32)> {
-    let s = tag.trim().trim_start_matches('v');
-    if s.contains('-') {
-        return None;
+/// Identifiant de pré-version semver : numérique ou alphanumérique.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum PreId {
+    // Ordre des variantes = ordre semver : numérique < alphanumérique.
+    Num(u64),
+    Alpha(String),
+}
+
+/// Version semver (métadonnées de build `+…` ignorées).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Version {
+    core: (u64, u64, u64),
+    pre: Vec<PreId>,
+}
+
+impl Version {
+    pub fn is_stable(&self) -> bool {
+        self.pre.is_empty()
     }
-    let mut parts = s.split('.');
-    let maj = parts.next()?.parse().ok()?;
-    let min = parts.next()?.parse().ok()?;
-    let pat = parts.next()?.parse().ok()?;
+}
+
+impl Ord for Version {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        use std::cmp::Ordering::*;
+        self.core.cmp(&other.core).then_with(|| match (self.pre.is_empty(), other.pre.is_empty()) {
+            (true, true) => Equal,
+            (true, false) => Greater, // 1.0.0 > 1.0.0-rc.1
+            (false, true) => Less,
+            (false, false) => self.pre.cmp(&other.pre), // lexicographique, le plus court d'abord
+        })
+    }
+}
+
+impl PartialOrd for Version {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+/// « v0.7.1 » → 0.7.1, « v1.0.0-dev.3 » → 1.0.0-dev.3. None si ce n'est pas
+/// du semver.
+pub fn parse_version(tag: &str) -> Option<Version> {
+    let s = tag.trim().trim_start_matches('v');
+    let s = s.split_once('+').map_or(s, |(v, _)| v);
+    let (core, pre) = match s.split_once('-') {
+        Some((core, pre)) => (core, Some(pre)),
+        None => (s, None),
+    };
+    let mut parts = core.split('.');
+    let num = |p: Option<&str>| -> Option<u64> {
+        let p = p?;
+        (!p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())).then(|| p.parse().ok())?
+    };
+    let core = (num(parts.next())?, num(parts.next())?, num(parts.next())?);
     if parts.next().is_some() {
         return None;
     }
-    Some((maj, min, pat))
+    let pre = match pre {
+        None => Vec::new(),
+        Some(pre) => pre
+            .split('.')
+            .map(|id| {
+                if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+                    None
+                } else if id.bytes().all(|b| b.is_ascii_digit()) {
+                    id.parse().ok().map(PreId::Num)
+                } else {
+                    Some(PreId::Alpha(id.to_string()))
+                }
+            })
+            .collect::<Option<_>>()?,
+    };
+    Some(Version { core, pre })
 }
 
 pub fn newer(latest: &str, current: &str) -> bool {
@@ -61,6 +123,15 @@ pub fn newer(latest: &str, current: &str) -> bool {
         (Some(l), Some(c)) => l > c,
         _ => false,
     }
+}
+
+/// Canal de mises à jour.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Channel {
+    #[default]
+    Stable,
+    Dev,
 }
 
 /// Layout « app » (archive grand public) : l'exe est à côté de `app/`, la
@@ -78,6 +149,8 @@ pub struct UpdateState {
     /// Mises à jour automatiques : défaut activé (conception).
     #[serde(default = "yes")]
     pub auto_update: bool,
+    #[serde(default)]
+    pub channel: Channel,
     /// Version téléchargée, prête à installer (dossier dans .zra/updates/).
     #[serde(default)]
     pub pending: Option<String>,
@@ -95,7 +168,14 @@ fn yes() -> bool {
 
 impl Default for UpdateState {
     fn default() -> Self {
-        Self { auto_update: true, pending: None, latest: None, last_check: None, error: None }
+        Self {
+            auto_update: true,
+            channel: Channel::Stable,
+            pending: None,
+            latest: None,
+            last_check: None,
+            error: None,
+        }
     }
 }
 
@@ -115,6 +195,21 @@ impl UpdateState {
     pub fn save(&self, paths: &Paths) {
         let _ = fs::create_dir_all(updates_dir(paths));
         let _ = fs::write(state_file(paths), serde_json::to_string_pretty(self).unwrap() + "\n");
+    }
+
+    /// Change de canal : une version déjà téléchargée pour l'autre canal
+    /// n'est plus installée.
+    pub fn set_channel(paths: &Paths, channel: Channel) {
+        let mut st = Self::load(paths);
+        if st.channel == channel {
+            return;
+        }
+        st.channel = channel;
+        st.pending = None;
+        st.latest = None;
+        st.error = None;
+        cleanup_pending(paths);
+        st.save(paths);
     }
 }
 
@@ -152,26 +247,50 @@ fn agent(timeout: Duration) -> ureq::Agent {
         .build()
 }
 
-/// Dernière release stable, forge par forge. Ok((version, forge)) ou Err.
-pub fn check_latest() -> Result<(String, &'static str), String> {
+fn get_json(url: &str, label: &str) -> Result<Value, String> {
+    let body = agent(Duration::from_secs(20))
+        .get(url)
+        .set("Accept", "application/json")
+        .call()
+        .map_err(|e| tr!("{0} : {1}", label, e))?
+        .into_string()
+        .map_err(|e| tr!("lecture : {0}", e))?;
+    serde_json::from_str(&body).map_err(|e| tr!("JSON : {0}", e))
+}
+
+/// Stable : `releases/latest` (les forges en excluent les pré-versions).
+fn latest_stable(api: &str) -> Result<String, String> {
+    let v = get_json(&format!("{api}/repos/{REPO}/releases/latest"), "releases/latest")?;
+    let tag = v.get("tag_name").and_then(Value::as_str).ok_or(tr!("release sans tag"))?;
+    match parse_version(tag) {
+        Some(v) if v.is_stable() => Ok(tag.trim_start_matches('v').to_string()),
+        _ => Err(tr!("tag non stable : {0}", tag)),
+    }
+}
+
+/// Dev : la plus haute version semver des releases publiées, pré-versions
+/// comprises (`per_page` pour GitHub, `limit` pour Forgejo).
+fn latest_dev(api: &str) -> Result<String, String> {
+    let v = get_json(&format!("{api}/repos/{REPO}/releases?per_page=50&limit=50"), "releases")?;
+    v.as_array()
+        .ok_or(tr!("liste de releases attendue"))?
+        .iter()
+        .filter(|r| !r.get("draft").and_then(Value::as_bool).unwrap_or(false))
+        .filter_map(|r| r.get("tag_name").and_then(Value::as_str))
+        .filter_map(|tag| parse_version(tag).map(|v| (v, tag)))
+        .max_by(|a, b| a.0.cmp(&b.0))
+        .map(|(_, tag)| tag.trim_start_matches('v').to_string())
+        .ok_or(tr!("aucune release"))
+}
+
+/// Dernière release du canal, forge par forge. Ok((version, forge)) ou Err.
+pub fn check_latest(channel: Channel) -> Result<(String, &'static str), String> {
     let mut errors = Vec::new();
     for (name, _server, api) in FORGES {
-        let url = format!("{api}/repos/{REPO}/releases/latest");
-        let result = (|| -> Result<String, String> {
-            let body = agent(Duration::from_secs(20))
-                .get(&url)
-                .set("Accept", "application/json")
-                .call()
-                .map_err(|e| tr!("releases/latest : {0}", e))?
-                .into_string()
-                .map_err(|e| tr!("lecture : {0}", e))?;
-            let v: Value = serde_json::from_str(&body).map_err(|e| tr!("JSON : {0}", e))?;
-            let tag = v.get("tag_name").and_then(Value::as_str).ok_or(tr!("release sans tag"))?;
-            if parse_version(tag).is_none() {
-                return Err(tr!("tag non stable : {0}", tag));
-            }
-            Ok(tag.trim_start_matches('v').to_string())
-        })();
+        let result = match channel {
+            Channel::Stable => latest_stable(api),
+            Channel::Dev => latest_dev(api),
+        };
         match result {
             Ok(version) => return Ok((version, name)),
             Err(e) => errors.push(tr!("{0} : {1}", name, e)),
@@ -289,8 +408,7 @@ pub(crate) fn extract_archive<R: std::io::Read + std::io::Seek>(
     Ok(())
 }
 
-/// Copie récursive (le merge de l'update) : écrase les fichiers, crée les
-/// dossiers. Les données (.zra, zra.config.json) sont filtrées en amont.
+/// Copie récursive : écrase les fichiers, crée les dossiers.
 pub(crate) fn copy_rec(src: &Path, dst: &Path) -> std::io::Result<()> {
     if src.is_dir() {
         fs::create_dir_all(dst)?;
@@ -304,19 +422,89 @@ pub(crate) fn copy_rec(src: &Path, dst: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Remplace le code par le pending, préserve `.zra` et `zra.config.json`.
-/// Le service doit être arrêté avant (plus aucun fichier ouvert).
-pub fn merge_app(inner: &Path, paths: &Paths) -> Result<(), String> {
+/// Entrées de `app/` livrées par cette version — à garder en phase avec
+/// `scripts/ci-package-app.mjs`. Seules elles (et celles de la nouvelle
+/// version) sont retirées à l'update : un fichier ajouté par l'utilisateur reste.
+const SHIPPED: [&str; 9] = [
+    "zra-daemon",
+    "zra-client",
+    "zra-shim",
+    "zra-relay",
+    "i18n",
+    "scripts",
+    "package.json",
+    "zra.config.example.json",
+    "zra.config.example.en.json",
+];
+
+/// Remplace le code de `app/` par celui du pending (montée ou descente de
+/// version) : les fichiers retirés par la nouvelle version disparaissent.
+/// `.zra` (verrou du tray, pendings) et `zra.config.json` ne sont jamais
+/// touchés. Le service doit être arrêté avant.
+/// 1. Les anciennes entrées sont renommées dans `.zra/updates/old-<ts>/`
+///    (même volume, rien n'est supprimé) ; un renommage refusé (fichier
+///    verrouillé sous Windows) remet tout en place et annule.
+/// 2. Les nouvelles sont copiées ; un échec retire le partiel et restaure.
+/// 3. L'ancien code est supprimé, au mieux (les restes partent à la suivante).
+pub fn replace_app(inner: &Path, paths: &Paths) -> Result<(), String> {
     let new_app = inner.join("app");
-    for entry in fs::read_dir(&new_app).map_err(|e| e.to_string())? {
-        let entry = entry.map_err(|e| e.to_string())?;
-        let name = entry.file_name();
-        if name == ".zra" || name == "zra.config.json" {
-            continue; // les données de l'utilisateur voyagent à travers l'update
+    let mut names: Vec<std::ffi::OsString> = SHIPPED.iter().map(Into::into).collect();
+    for entry in fs::read_dir(&new_app).map_err(|e| tr!("{0} : {1}", new_app.display(), e))? {
+        let name = entry.map_err(|e| e.to_string())?.file_name();
+        if !names.contains(&name) {
+            names.push(name);
         }
-        copy_rec(&entry.path(), &paths.root.join(&name)).map_err(|e| tr!("{0} : {1}", name.to_string_lossy(), e))?;
     }
+    names.retain(|n| n != ".zra" && n != "zra.config.json");
+
+    remove_prefixed(paths, "old-");
+    let old = updates_dir(paths).join(format!("old-{}", now_secs()));
+    fs::create_dir_all(&old).map_err(|e| tr!("création de {0} : {1}", old.display(), e))?;
+    let restore = |moved: &[&std::ffi::OsString]| {
+        for name in moved {
+            let _ = fs::rename(old.join(name), paths.root.join(name));
+        }
+        let _ = fs::remove_dir_all(&old);
+    };
+
+    let mut moved = Vec::new();
+    for name in &names {
+        let current = paths.root.join(name);
+        if fs::symlink_metadata(&current).is_err() {
+            continue;
+        }
+        if let Err(e) = fs::rename(&current, old.join(name)) {
+            restore(&moved);
+            return Err(tr!("{0} est verrouillé, update annulée : {1}", name.to_string_lossy(), e));
+        }
+        moved.push(name);
+    }
+
+    for name in &names {
+        let src = new_app.join(name);
+        if !src.exists() {
+            continue;
+        }
+        if let Err(e) = copy_rec(&src, &paths.root.join(name)) {
+            // Tout ce qui est à la place des entrées mises de côté est neuf.
+            for name in &names {
+                remove_path(&paths.root.join(name));
+            }
+            restore(&moved);
+            return Err(tr!("copie de {0}, update annulée : {1}", name.to_string_lossy(), e));
+        }
+    }
+
+    let _ = fs::remove_dir_all(&old);
     Ok(())
+}
+
+fn remove_path(path: &Path) {
+    match fs::symlink_metadata(path) {
+        Ok(m) if m.is_dir() => drop(fs::remove_dir_all(path)),
+        Ok(_) => drop(fs::remove_file(path)),
+        Err(_) => {}
+    }
 }
 
 /// Bit exécutable du binaire — l’extraction zip ne le restitue pas toujours
@@ -336,19 +524,23 @@ pub fn apply_and_relaunch(paths: &Paths, inner: &Path) -> Result<(), String> {
     let new_exe = inner.join(if cfg!(windows) { "zra-tray.exe" } else { "zra-tray" });
     #[cfg(unix)]
     ensure_exec(&new_exe)?; // le pending peut venir d’une extraction sans modes
-    merge_app(inner, paths)?;
 
     #[cfg(windows)]
     {
         // L'exe vivant est verrouillé en écriture/suppression, mais pas en
         // renommage : l'ancien devient .old, le neuf prend sa place, et un
         // script détaché attend notre exit pour supprimer .old et relancer.
+        // L'exe d'abord : si app/ échoue ensuite, l'ancien exe revient.
         let old = exe.with_file_name("zra-tray.old.exe");
         let _ = fs::remove_file(&old);
         fs::rename(&exe, &old).map_err(|e| tr!("renommage de l'exe : {0}", e))?;
-        if let Err(e) = fs::copy(&new_exe, &exe) {
+        let placed = fs::copy(&new_exe, &exe)
+            .map_err(|e| tr!("copie du nouvel exe : {0}", e))
+            .and_then(|_| replace_app(inner, paths));
+        if let Err(e) = placed {
+            let _ = fs::remove_file(&exe);
             let _ = fs::rename(&old, &exe); // marche arrière : l'ancien reprend sa place
-            return Err(tr!("copie du nouvel exe : {0}", e));
+            return Err(e);
         }
         let base = paths.root.parent().unwrap_or(&paths.root);
         // Même course que la désinstallation : le verrou de l'exe peut survivre
@@ -376,6 +568,7 @@ pub fn apply_and_relaunch(paths: &Paths, inner: &Path) -> Result<(), String> {
         // Renommer par-dessus l'exe vivant est permis (l'ancien inode reste
         // mapped) ; exec remplace le processus en place — même pid, l'unité
         // systemd --user ne voit pas d'arrêt.
+        replace_app(inner, paths)?;
         fs::rename(&new_exe, &exe).map_err(|e| tr!("remplacement de l'exe : {0}", e))?;
         use std::os::unix::process::CommandExt;
         let base = paths.root.parent().unwrap_or(&paths.root).to_path_buf();
@@ -387,10 +580,13 @@ pub fn apply_and_relaunch(paths: &Paths, inner: &Path) -> Result<(), String> {
 
 /// Retrait des dossiers pending (après application).
 pub(crate) fn cleanup_pending(paths: &Paths) {
+    remove_prefixed(paths, "pending-");
+}
+
+fn remove_prefixed(paths: &Paths, prefix: &str) {
     if let Ok(entries) = fs::read_dir(updates_dir(paths)) {
         for entry in entries.filter_map(Result::ok) {
-            let name = entry.file_name();
-            if name.to_string_lossy().starts_with("pending-") {
+            if entry.file_name().to_string_lossy().starts_with(prefix) {
                 let _ = fs::remove_dir_all(entry.path());
             }
         }
@@ -403,6 +599,7 @@ pub fn state_json(paths: &Paths, current: Option<String>) -> Value {
     json!({
         "supported": is_app_layout(paths) && target_triple().is_some(),
         "autoUpdate": st.auto_update,
+        "channel": st.channel,
         "current": current,
         "pending": st.pending,
         "latest": st.latest,
@@ -411,9 +608,21 @@ pub fn state_json(paths: &Paths, current: Option<String>) -> Value {
     })
 }
 
-/// Vérifie + (si auto) télécharge. À appeler depuis un thread ou une requête
-/// dédiée — c'est long (réseau). Renvoie la projection à jour.
+/// Vérifie + télécharge une version plus récente du canal. À appeler depuis un
+/// thread ou une requête dédiée — c'est long (réseau). Renvoie la projection.
 pub fn check_and_fetch(paths: &Paths, current: Option<String>) -> Value {
+    fetch(paths, current, false)
+}
+
+/// Action de la console. Vers dev : vérification immédiate. Vers stable : la
+/// dernière stable est téléchargée même si elle est plus ancienne que la
+/// version de test installée, puis installée au prochain redémarrage.
+pub fn switch_channel(paths: &Paths, channel: Channel, current: Option<String>) -> Value {
+    UpdateState::set_channel(paths, channel);
+    fetch(paths, current, channel == Channel::Stable)
+}
+
+fn fetch(paths: &Paths, current: Option<String>, allow_downgrade: bool) -> Value {
     let mut st = UpdateState::load(paths);
     st.last_check = Some(now_secs().to_string());
     st.error = None;
@@ -421,11 +630,12 @@ pub fn check_and_fetch(paths: &Paths, current: Option<String>) -> Value {
         st.save(paths);
         return state_json(paths, current);
     }
-    match check_latest() {
+    match check_latest(st.channel) {
         Ok((latest, _forge)) => {
             st.latest = Some(latest.clone());
             let cur = current.clone().unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string());
-            if newer(&latest, &cur) && st.pending.as_deref() != Some(latest.as_str()) {
+            let wanted = if allow_downgrade { latest != cur } else { newer(&latest, &cur) };
+            if wanted && st.pending.as_deref() != Some(latest.as_str()) {
                 match download(paths, &latest) {
                     Ok(_) => st.pending = Some(latest),
                     Err(e) => st.error = Some(e),
@@ -449,12 +659,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parse_version_stable_seulement() {
-        assert_eq!(parse_version("v0.6.1"), Some((0, 6, 1)));
-        assert_eq!(parse_version("0.6.1"), Some((0, 6, 1)));
-        assert_eq!(parse_version("v0.6.0-dev"), None);
+    fn parse_version_semver() {
+        assert!(parse_version("v0.6.1").unwrap().is_stable());
+        assert!(parse_version("0.6.1").unwrap().is_stable());
+        assert!(!parse_version("v1.0.0-dev.3").unwrap().is_stable());
+        assert!(!parse_version("1.0.0-rc.1").unwrap().is_stable());
+        assert_eq!(parse_version("1.0.0+build.5"), parse_version("1.0.0"));
         assert_eq!(parse_version("v0.6"), None);
         assert_eq!(parse_version("v0.6.1.2"), None);
+        assert_eq!(parse_version("v1.0.0-"), None);
+        assert_eq!(parse_version("v1.0.0-dev..1"), None);
         assert_eq!(parse_version("n'importe quoi"), None);
     }
 
@@ -465,7 +679,36 @@ mod tests {
         assert!(newer("1.0.0", "0.9.9"));
         assert!(!newer("0.6.0", "0.6.0"));
         assert!(!newer("0.5.4", "0.6.0"));
-        assert!(!newer("0.6.0-dev", "0.5.4"), "pré-release ignorée");
+        // Pré-versions : dev < rc < stable, identifiants numériques comparés en nombres.
+        assert!(newer("1.0.0-dev.1", "0.7.2"));
+        assert!(newer("1.0.0-dev.10", "1.0.0-dev.9"));
+        assert!(newer("1.0.0-rc.1", "1.0.0-dev.12"));
+        assert!(newer("1.0.0", "1.0.0-rc.3"));
+        assert!(!newer("0.7.3", "1.0.0-dev.1"), "pas de retour de dev vers une stable plus basse");
+        assert!(newer("1.0.0-dev.1.1", "1.0.0-dev.1"), "le plus court d'abord");
+        assert!(!newer("pas une version", "0.7.1"));
+    }
+
+    #[test]
+    fn canal_defaut_stable_et_changement() {
+        let dir = std::env::temp_dir().join(format!("zra-update-channel-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let paths = Paths { root: dir.clone(), zra: dir.join(".zra"), config_zra: dir.join(".zra"), logs: dir.join(".zra/logs") };
+        // État écrit par une 0.7.1 : sans champ `channel`.
+        fs::create_dir_all(updates_dir(&paths)).unwrap();
+        fs::write(state_file(&paths), r#"{"autoUpdate":true,"latest":"0.7.1"}"#).unwrap();
+        assert_eq!(UpdateState::load(&paths).channel, Channel::Stable);
+
+        fs::create_dir_all(pending_dir(&paths, "0.7.3").join("zra-0.7.3-x")).unwrap();
+        let mut st = UpdateState::load(&paths);
+        st.pending = Some("0.7.3".into());
+        st.save(&paths);
+        UpdateState::set_channel(&paths, Channel::Dev);
+        let st = UpdateState::load(&paths);
+        assert_eq!(st.channel, Channel::Dev);
+        assert!(st.pending.is_none(), "le téléchargement de l'autre canal est abandonné");
+        assert!(!pending_dir(&paths, "0.7.3").exists());
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Régression 0.7.0 → 0.7.1 : l’extraction ne restituait pas les modes
@@ -505,30 +748,70 @@ mod tests {
     }
 
     #[test]
-    fn merge_app_preserve_les_donnees() {
+    fn replace_app_remplace_le_code_et_preserve_les_donnees() {
         let dir = std::env::temp_dir().join(format!("zra-update-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let root = dir.join("app");
+        let inner = dir.join("pending").join("zra-0.7.0-x");
+        fs::create_dir_all(root.join(".zra/updates/old-1")).unwrap();
+        fs::create_dir_all(root.join("zra-daemon")).unwrap();
+        fs::create_dir_all(root.join("zra-relay")).unwrap();
+        fs::create_dir_all(inner.join("app/zra-daemon")).unwrap();
+        fs::create_dir_all(inner.join("app/.zra")).unwrap();
+        fs::write(root.join(".zra/tray.json"), "données").unwrap();
+        fs::write(root.join("zra.config.json"), "réglages").unwrap();
+        fs::write(root.join("notes.txt"), "à l'utilisateur").unwrap();
+        fs::write(root.join("zra-daemon/obsolete.js"), "ancien").unwrap();
+        fs::write(root.join("zra-daemon/index.js"), "ancien").unwrap();
+        fs::write(root.join("zra-relay/index.js"), "retiré par la nouvelle version").unwrap();
+        fs::write(inner.join("app/zra-daemon/index.js"), "neuf").unwrap();
+        fs::write(inner.join("app/package.json"), "{}").unwrap();
+        fs::write(inner.join("app/nouveau.json"), "{}").unwrap();
+        fs::write(inner.join("app/.zra/tray.json"), "écraserait").unwrap();
+        fs::write(inner.join("app/zra.config.json"), "écraserait").unwrap();
+
+        let paths = Paths { root: root.clone(), zra: root.join(".zra"), config_zra: root.join(".zra"), logs: root.join(".zra/logs") };
+        replace_app(&inner, &paths).unwrap();
+        assert_eq!(fs::read_to_string(root.join(".zra/tray.json")).unwrap(), "données");
+        assert_eq!(fs::read_to_string(root.join("zra.config.json")).unwrap(), "réglages");
+        assert_eq!(fs::read_to_string(root.join("notes.txt")).unwrap(), "à l'utilisateur");
+        assert_eq!(fs::read_to_string(root.join("zra-daemon/index.js")).unwrap(), "neuf");
+        assert!(!root.join("zra-daemon/obsolete.js").exists(), "fichier retiré par la nouvelle version");
+        assert!(!root.join("zra-relay").exists(), "dossier livré absent de la nouvelle version");
+        assert!(root.join("package.json").is_file());
+        assert!(root.join("nouveau.json").is_file());
+        let restes: Vec<_> = fs::read_dir(root.join(".zra/updates")).unwrap().collect();
+        assert!(restes.is_empty(), "l'ancien code et les restes old-* sont supprimés");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Un renommage refusé laisse l'installation intacte.
+    #[cfg(windows)]
+    #[test]
+    fn replace_app_annule_si_un_fichier_est_verrouille() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = std::env::temp_dir().join(format!("zra-update-lock-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let root = dir.join("app");
         let inner = dir.join("pending").join("zra-0.7.0-x");
         fs::create_dir_all(root.join(".zra")).unwrap();
         fs::create_dir_all(root.join("zra-daemon")).unwrap();
         fs::create_dir_all(inner.join("app/zra-daemon")).unwrap();
-        fs::create_dir_all(inner.join("app/.zra")).unwrap();
-        fs::write(root.join(".zra/tray.json"), "données").unwrap();
-        fs::write(root.join("zra.config.json"), "réglages").unwrap();
-        fs::write(root.join("zra-daemon/old.js"), "ancien").unwrap();
+        fs::write(root.join("package.json"), "ancien").unwrap();
+        fs::write(root.join("zra-daemon/index.js"), "ancien").unwrap();
+        fs::write(inner.join("app/package.json"), "neuf").unwrap();
         fs::write(inner.join("app/zra-daemon/index.js"), "neuf").unwrap();
-        fs::write(inner.join("app/zra-daemon/old.js"), "neuf aussi").unwrap();
-        fs::write(inner.join("app/package.json"), "{}").unwrap();
-        fs::write(inner.join("app/.zra/tray.json"), "écraserait").unwrap();
-        fs::write(inner.join("app/zra.config.json"), "écraserait").unwrap();
+        // Dernière entrée de SHIPPED : les précédentes sont déjà déplacées
+        // quand le renommage est refusé (ouvert sans FILE_SHARE_DELETE).
+        fs::write(root.join("zra.config.example.en.json"), "ancien").unwrap();
+        let lock = fs::OpenOptions::new().read(true).share_mode(1).open(root.join("zra.config.example.en.json")).unwrap();
 
-        merge_app(&inner, &Paths { root: root.clone(), zra: root.join(".zra"), config_zra: root.join(".zra"), logs: root.join(".zra/logs") }).unwrap();
-        assert_eq!(fs::read_to_string(root.join(".zra/tray.json")).unwrap(), "données");
-        assert_eq!(fs::read_to_string(root.join("zra.config.json")).unwrap(), "réglages");
-        assert_eq!(fs::read_to_string(root.join("zra-daemon/index.js")).unwrap(), "neuf");
-        assert_eq!(fs::read_to_string(root.join("zra-daemon/old.js")).unwrap(), "neuf aussi");
-        assert!(root.join("package.json").is_file());
+        let paths = Paths { root: root.clone(), zra: root.join(".zra"), config_zra: root.join(".zra"), logs: root.join(".zra/logs") };
+        assert!(replace_app(&inner, &paths).is_err());
+        drop(lock);
+        assert_eq!(fs::read_to_string(root.join("package.json")).unwrap(), "ancien");
+        assert_eq!(fs::read_to_string(root.join("zra-daemon/index.js")).unwrap(), "ancien");
+        assert_eq!(fs::read_dir(root.join(".zra/updates")).unwrap().count(), 0);
         fs::remove_dir_all(&dir).unwrap();
     }
 

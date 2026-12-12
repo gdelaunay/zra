@@ -238,6 +238,20 @@ fn handle(mut request: tiny_http::Request, sup: &Supervisor, paths: &Paths) {
                 Err(e) => err_json(tr!("Requête invalide : {0}", e)),
             }
         }
+        // Dernière stable, pour la confirmation du retour au stable.
+        (Method::Get, "/update/stable") => match update::check_latest(update::Channel::Stable) {
+            Ok((version, _forge)) => ok_json(json!({ "version": version })),
+            Err(e) => err_json(e),
+        },
+        (Method::Post, "/update/channel") => {
+            #[derive(serde::Deserialize)]
+            struct P { channel: update::Channel }
+            match serde_json::from_str::<P>(&body) {
+                // Long (réseau + téléchargement) : la requête a son thread.
+                Ok(p) => ok_json(update::switch_channel(paths, p.channel, app_version(paths))),
+                Err(e) => err_json(tr!("Requête invalide : {0}", e)),
+            }
+        }
         (Method::Post, "/update/apply") => {
             let st = update::UpdateState::load(paths);
             let inner = st.pending.as_deref().and_then(|v| update::pending_inner(paths, v));

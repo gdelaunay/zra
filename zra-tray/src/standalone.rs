@@ -113,8 +113,8 @@ pub fn bootstrap() {
 }
 
 /// Re-run « upgrade » : l'archive embarquée est-elle plus récente que la
-/// version installée (même comparaison que le canal stable — pré-release
-/// rejetée) ? Si oui, la poser.
+/// version installée (comparaison semver, pré-versions comprises : lancer un
+/// exe dev est un choix explicite) ? Si oui, la poser.
 fn maybe_upgrade(payload: &[u8], target: &Path) {
     let Some(root) = archive_root(payload) else { return };
     let Some(version) = embedded_version(&root, crate::update::target_triple()) else { return };
@@ -133,8 +133,8 @@ fn archive_root(payload: &[u8]) -> Option<String> {
 
 /// Version de l'archive embarquée, lue sur son dossier racine
 /// `zra-<version>-<cible>/`. La cible doit être la nôtre (sinon l'exe est
-/// téléchargé pour une autre plateforme) et la version stable (pré-release
-/// rejetée, comme le canal des releases — `update.rs::parse_version`).
+/// téléchargé pour une autre plateforme) et la version du semver valide,
+/// pré-versions comprises (`update.rs::parse_version`).
 fn embedded_version(root: &str, triple: Option<&str>) -> Option<String> {
     let rest = root.strip_prefix("zra-")?;
     let triple = triple?;
@@ -154,8 +154,8 @@ fn installed_version(target: &Path) -> Option<String> {
 /// - instance vivante (verrou tenu) → appliquée à son arrêt ou depuis la
 ///   console, on lance l'installée telle quelle ;
 /// - aucune instance → appliquée tout de suite, verrou tenu pendant
-///   l'opération : merge de `app/` puis exe (l'exe installé n'est pas
-///   verrouillé — pas de renommage de secours). Un échec laisse le pending :
+///   l'opération : exe puis `app/` (`replace_app`), l'ancien exe revenant si
+///   `app/` échoue. Un échec laisse le pending :
 ///   la console le montre, un re-run le retente.
 fn upgrade_installed(payload: &[u8], target: &Path, version: &str) {
     let paths = crate::config::Paths::from_root(target.join("app"));
@@ -173,16 +173,28 @@ fn upgrade_installed(payload: &[u8], target: &Path, version: &str) {
     // Aucune instance vivante : application immédiate (le daemon meurt avec
     // le tray ; un daemon lancé à la main serait un flux contributeur, hors
     // emplacement installé).
-    if crate::update::merge_app(&inner, &paths).is_ok() {
-        let exe_name = if cfg!(windows) { "zra-tray.exe" } else { "zra-tray" };
-        let _ = fs::copy(inner.join(exe_name), target.join(exe_name));
-        #[cfg(unix)]
-        let _ = crate::update::ensure_exec(&target.join(exe_name)); // extraction sans modes
-        let mut st = crate::update::UpdateState::load(&paths);
-        st.pending = None;
-        st.save(&paths);
-        crate::update::cleanup_pending(&paths);
+    // Exe et app/ vont ensemble : l'ancien exe est gardé de côté jusqu'au
+    // succès de replace_app, et revient sinon.
+    let exe_name = if cfg!(windows) { "zra-tray.exe" } else { "zra-tray" };
+    let exe = target.join(exe_name);
+    let old_exe = target.join(format!("{exe_name}.old"));
+    let _ = fs::remove_file(&old_exe);
+    if fs::rename(&exe, &old_exe).is_err() {
+        return;
     }
+    let placed = fs::copy(inner.join(exe_name), &exe).is_ok() && crate::update::replace_app(&inner, &paths).is_ok();
+    if !placed {
+        let _ = fs::remove_file(&exe);
+        let _ = fs::rename(&old_exe, &exe);
+        return;
+    }
+    let _ = fs::remove_file(&old_exe);
+    #[cfg(unix)]
+    let _ = crate::update::ensure_exec(&exe); // extraction sans modes
+    let mut st = crate::update::UpdateState::load(&paths);
+    st.pending = None;
+    st.save(&paths);
+    crate::update::cleanup_pending(&paths);
 }
 
 /// Lancer la copie installée et sortir — même règle que l'ancien
@@ -428,8 +440,11 @@ mod tests {
     fn version_embarquee_lue_sur_la_racine() {
         let lx = Some("x86_64-unknown-linux-gnu");
         assert_eq!(embedded_version("zra-0.7.1-x86_64-unknown-linux-gnu", lx).as_deref(), Some("0.7.1"));
-        // Pré-release : rejetée comme sur le canal stable.
-        assert_eq!(embedded_version("zra-0.6.0-dev-x86_64-unknown-linux-gnu", lx), None);
+        // Pré-version : lue aussi (le tiret du suffixe ne gêne pas la cible).
+        assert_eq!(
+            embedded_version("zra-1.0.0-dev.3-x86_64-unknown-linux-gnu", lx).as_deref(),
+            Some("1.0.0-dev.3")
+        );
         // Autre plateforme, préfixe absent : pas une version lisible.
         assert_eq!(embedded_version("zra-0.7.1-x86_64-pc-windows-msvc", lx), None);
         assert_eq!(embedded_version("0.7.1-x86_64-unknown-linux-gnu", lx), None);

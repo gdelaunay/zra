@@ -50,7 +50,9 @@ if (found.ok) {
   const created = await api(`/repos/${repo}/releases`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ tag_name: tag, name: tag }),
+    // Tag à suffixe (v1.0.0-dev.3) : pré-version, exclue de `releases/latest`
+    // — sans quoi l'updater des installations stables la verrait.
+    body: JSON.stringify({ tag_name: tag, name: tag, prerelease: tag.includes('-') }),
   })
   if (created.ok) release = await created.json()
   else {
