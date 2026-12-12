@@ -20,8 +20,12 @@ tray, relais et Web Push non plus. Le même code servira l'app Android (phase 4)
 - **Distribution** : mêmes workflows CI et release sur la branche ; les tags
   `v1.0.0-dev.N` publient des pré-versions (canal dev du tray, 0.7.2).
 - **Release** : `1.0.0-dev.1` à la parité fonctionnelle avec la PWA.
-- **Mode mock** : refait (mock intégral dans le client) ; le daemon bouchon
-  Node (`tools/mock-server.mjs`) est gardé tel quel.
+- **Mode mock** : le daemon bouchon Node (`tools/mock-server.mjs`) sert
+  `zra-gpui/dist` ; le mock intégral dans le client est reporté (lot 7, ou
+  jamais).
+- **Découpage** : `zra_core` (protocole, connexion, état, réduction ACP,
+  réglages, textes ; sans GPUI, testé en natif) et `zra_client` (plateforme
+  navigateur, vues).
 - **Pratiques** : `rust-gpui-pratiques.md` (racine du projet).
 
 ## Principe de reprise
@@ -87,7 +91,8 @@ Chaque lot est validé avant le suivant.
 - Packaging : `ci-package-app.mjs` + `SHIPPED` (`update.rs`).
 - CI : `ci.yml` et `release.yml` sur la branche, job wasm + clippy
   `--deny warnings`.
-- Boucle de dev : `npm run mock` + build wasm.
+- Boucle de dev : `npm run build:client -- --dev` (profil `wasm-dev`, sans
+  LTO) + `npm run mock`.
 
 ### Lot 1 — transport et modèle
 
@@ -96,8 +101,7 @@ Chaque lot est validé avant le suivant.
   sessionUpdate inconnu = bloc brut).
 - Réglages persistés (localStorage), i18n fr/en (même mécanique que le tray :
   `tr!` + catalogue `en.json` + `i18n-test.mjs`).
-- Mode mock intégral (port de `mock/`).
-- Tests `#[gpui::test]` à la place de `zra-client/test/`.
+- Tests natifs de `zra_core` (`cargo test -p zra_core`).
 
 ### Lot 2 — cadre et liste
 

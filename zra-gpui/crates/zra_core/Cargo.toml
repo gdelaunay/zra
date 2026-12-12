@@ -1,0 +1,16 @@
+[package]
+name = "zra_core"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# Logique du client sans GPUI ni navigateur : protocole, connexion, état,
+# réduction ACP, réglages, textes. Testée en natif (`cargo test -p zra_core`).
+
+[dependencies]
+log.workspace = true
+percent-encoding.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true

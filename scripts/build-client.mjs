@@ -3,7 +3,8 @@
 // relais (`staticDir`).
 //
 //   node scripts/build-client.mjs              build release complet
-//   node scripts/build-client.mjs --no-cargo   reprend le .wasm déjà compilé
+//   node scripts/build-client.mjs --dev        profil wasm-dev : sans LTO, bien plus court
+//   node scripts/build-client.mjs --no-cargo   reprend le .wasm déjà compilé (avec --dev : celui du profil dev)
 //
 // Prérequis : la toolchain de zra-gpui/rust-toolchain.toml (cible
 // wasm32-unknown-unknown) et `wasm-bindgen` à la version du crate
@@ -28,15 +29,17 @@ const TARGET = 'wasm32-unknown-unknown'
 const run = (cmd, args) => execFileSync(cmd, args, { cwd: GPUI, stdio: 'inherit' })
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex').slice(0, 16)
 
+const PROFILE = process.argv.includes('--dev') ? 'wasm-dev' : 'release'
+
 if (!process.argv.includes('--no-cargo')) {
-  run('cargo', ['build', '--release', '--target', TARGET, '-p', CRATE])
+  run('cargo', ['build', '--profile', PROFILE, '--target', TARGET, '-p', CRATE])
 }
 
 const bindgen = join(GPUI, 'target', 'bindgen')
 rmSync(bindgen, { recursive: true, force: true })
 run('wasm-bindgen', [
   '--target', 'web', '--no-typescript', '--out-dir', bindgen,
-  join(GPUI, 'target', TARGET, 'release', `${CRATE}.wasm`),
+  join(GPUI, 'target', TARGET, PROFILE, `${CRATE}.wasm`),
 ])
 
 const wasm = readFileSync(join(bindgen, `${CRATE}_bg.wasm`))

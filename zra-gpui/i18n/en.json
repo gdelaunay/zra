@@ -1,0 +1,22 @@
+{
+  "Adresse invalide.": "Invalid address.",
+  "Connexion impossible.": "Cannot connect.",
+  "Délai de connexion dépassé.": "Connection timed out.",
+  "Le poste ne répond plus.": "The machine no longer responds.",
+  "Adresse refusée par le relais — IP privée uniquement (réseau local ou tunnel).": "Address refused by the relay — private IP only (local network or tunnel).",
+  "Accès refusé (403) — origine ou IP non autorisée (proxy, allowedOrigins).": "Access denied (403) — origin or IP not allowed (proxy, allowedOrigins).",
+  "Le relais répond mais pas le poste — machine éteinte ou daemon arrêté ?": "The relay answers but not the machine — machine off or daemon stopped?",
+  "Le proxy répond mais pas le poste — machine éteinte ou daemon arrêté ?": "The proxy answers but not the machine — machine off or daemon stopped?",
+  "Le serveur répond {0} — configuration à vérifier.": "The server answers {0} — check the configuration.",
+  "Le poste répond, mais le WebSocket échoue — réessai en cours.": "The machine answers, but the WebSocket fails — retrying.",
+  "Relais injoignable — réseau ou VPN coupé ?": "Relay unreachable — network or VPN down?",
+  "Poste injoignable — réseau ou VPN coupé ?": "Machine unreachable — network or VPN down?",
+  "Poste déjà enregistré.": "Machine already registered.",
+  "Ce poste": "This machine",
+  "Délai dépassé : aucune réponse de Zed.": "Timed out: no response from Zed.",
+  "Appairage requis.": "Pairing required.",
+  "Appareil": "Device",
+  "Avis de l'agent": "Agent notice",
+  "Outil": "Tool",
+  "Appel d'outil introuvable.": "Tool call not found."
+}

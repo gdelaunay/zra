@@ -6717,12 +6717,29 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
+ "futures",
  "gpui",
  "gpui_platform",
+ "js-sys",
  "log",
  "markdown",
  "theme",
  "ui",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "zra_core",
+]
+
+[[package]]
+name = "zra_core"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "url",
 ]
 
 [[package]]

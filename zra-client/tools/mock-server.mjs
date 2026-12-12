@@ -1,23 +1,24 @@
 #!/usr/bin/env node
-// Daemon bouchon : sert la PWA et parle le protocole ZRA sur un vrai WebSocket.
+// Daemon bouchon : sert le client (zra-gpui/dist, `npm run build:client`) et
+// parle le protocole ZRA sur un vrai WebSocket.
 //
 //   node zra-client/tools/mock-server.mjs           -> :7777 (DESK-ZED) + :7778 (LAPTOP-ZED)
 //   node zra-client/tools/mock-server.mjs --port 8080 --machine mock-laptop
+//   node zra-client/tools/mock-server.mjs --static zra-client   -> sert l'ancienne PWA
 //
 // Aucune dépendance : le WebSocket (RFC 6455) tient en une centaine de lignes,
-// et le moteur de scénario est celui de la PWA (js/mock/mock-link.js), donc les
-// deux modes mock racontent exactement la même histoire.
+// et le moteur de scénario est celui de la PWA (js/mock/mock-link.js).
 
 import { createServer } from 'node:http'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { dirname, join, normalize, extname } from 'node:path'
+import { dirname, join, normalize, extname, resolve } from 'node:path'
 
 import { MockLink } from '../js/mock/mock-link.js'
 import { tr } from '../../zra-daemon/i18n.js'
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 
 const MIME = {
@@ -30,6 +31,8 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.wasm': 'application/wasm',
+  '.ttf': 'font/ttf',
 }
 
 function parseArgs(argv) {
@@ -38,7 +41,9 @@ function parseArgs(argv) {
     if (argv[i] === '--port') out.port = Number(argv[++i])
     else if (argv[i] === '--machine') out.machine = argv[++i]
     else if (argv[i] === '--host') out.host = argv[++i]
+    else if (argv[i] === '--static') out.root = resolve(REPO, argv[++i])
   }
+  out.root = out.root || join(REPO, 'zra-gpui', 'dist')
   if (out.port || out.machine) {
     out.instances = [{ port: out.port || 7777, machine: out.machine || 'mock-desk' }]
   } else {
@@ -107,12 +112,17 @@ function createDecoder() {
 
 // ---- serveur ----
 
-async function serveStatic(req, res) {
+async function serveStatic(root, req, res) {
   const url = new URL(req.url, 'http://localhost')
   let path = decodeURIComponent(url.pathname)
+  // Marqueur du daemon : le client prend cette origine pour poste implicite.
+  if (path === '/zra-daemon') {
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end('{"daemon":true}')
+    return
+  }
   if (path === '/' || path === '') path = '/index.html'
-  const full = normalize(join(ROOT, path))
-  if (!full.startsWith(ROOT)) { res.writeHead(403).end('interdit'); return }
+  const full = normalize(join(root, path))
+  if (!full.startsWith(root)) { res.writeHead(403).end('interdit'); return }
   try {
     const body = await readFile(full)
     res.writeHead(200, {
@@ -124,8 +134,8 @@ async function serveStatic(req, res) {
   }
 }
 
-function start({ port, machine, host }) {
-  const server = createServer(serveStatic)
+function start({ port, machine, host, root }) {
+  const server = createServer((req, res) => serveStatic(root, req, res))
 
   server.on('upgrade', (req, socket) => {
     if (!req.url.startsWith('/ws')) { socket.destroy(); return }
@@ -179,9 +189,8 @@ function log(port, arrow, ...rest) {
 
 const args = parseArgs(process.argv.slice(2))
 console.log(tr`ZRA — daemon bouchon (aucun Zed, aucun agent)`)
-const servers = args.instances.map((inst) => start({ ...inst, host: args.host }))
-console.log(tr`\n  PWA branchée sur le daemon simulé : ${`http://${args.host}:${args.instances[0].port}/`}`)
-console.log(tr`  PWA en mock intégral (sans WS)    : ${`http://${args.host}:${args.instances[0].port}/?mock=1`}\n`)
+const servers = args.instances.map((inst) => start({ ...inst, host: args.host, root: args.root }))
+console.log(tr`\n  Client branché sur le daemon simulé : ${`http://${args.host}:${args.instances[0].port}/`}\n`)
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => { servers.forEach((s) => s.close()); process.exit(0) })

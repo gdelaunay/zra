@@ -42,6 +42,9 @@ jobs:
         run: bash scripts/ci-client-tools.sh
       - name: Clippy
         working-directory: zra-gpui
-        run: cargo clippy --release --target wasm32-unknown-unknown -p zra_client --no-deps -- --deny warnings
+        run: cargo clippy --release --target wasm32-unknown-unknown -p zra_client -p zra_core --no-deps -- --deny warnings
+      - name: Tests du cœur
+        working-directory: zra-gpui
+        run: cargo test -p zra_core
       - name: Build
         run: node scripts/build-client.mjs

@@ -12,9 +12,32 @@ path = "src/main.rs"
 [dependencies]
 anyhow.workspace = true
 chrono.workspace = true
+futures.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 log.workspace = true
 markdown = { path = "../markdown" }
 theme.workspace = true
 ui.workspace = true
+zra_core = { path = "../zra_core" }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = [
+    "AbortSignal",
+    "CloseEvent",
+    "Document",
+    "Event",
+    "Location",
+    "MessageEvent",
+    "Navigator",
+    "RequestCache",
+    "RequestInit",
+    "Response",
+    "Storage",
+    "VisibilityState",
+    "WebSocket",
+    "Window",
+] }
